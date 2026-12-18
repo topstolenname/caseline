@@ -36,7 +36,7 @@ public class AuditLogTests
             AuditRecord.Create("Case.Opened", AuditOutcome.Success, someone, Day, "Case", _subject, "Opened."),
             AuditRecord.Create("Case.AddNote", AuditOutcome.Denied, TestData.Context, Day.AddDays(3), "Case", _subject, "=HYPERLINK(\"http://example.test\")"),
             AuditRecord.Create("SignIn.Failed", AuditOutcome.Failure, TestData.Context, Day.AddDays(1), "UserName", _subject, "Unknown user name."),
-            AuditRecord.Create("Case.Assigned", AuditOutcome.Success, someone, Day.AddDays(4), "Case", _subject, "Assigned."));
+            AuditRecord.Create("Case.Assigned", AuditOutcome.Success, someone, Day.AddDays(4).AddTicks(1234567), "Case", _subject, "Assigned."));
         await db.SaveChangesAsync();
     }
 
@@ -134,7 +134,8 @@ public class AuditLogTests
         var lines = csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
         Assert.That(lines[0], Does.StartWith("Id,OccurredAtUtc,EventType"));
         Assert.That(lines, Has.Length.EqualTo(6), "header plus five records");
-        Assert.That(lines[1], Does.Contain("\"2026-03-02T09:00:00.000Z\",\"Case.Opened\""), "oldest first, UTC");
+        Assert.That(lines[1], Does.Contain("\"2026-03-02T09:00:00.0000000Z\",\"Case.Opened\""), "oldest first, UTC");
+        Assert.That(lines[5], Does.Contain("\"2026-03-06T09:00:00.1234567Z\",\"Case.Assigned\""), "the full stored precision, not rounded to milliseconds");
         Assert.That(csv, Does.Contain("\"'=HYPERLINK(\"\"http://example.test\"\")\""), "a formula is written as text");
 
         await using var db = SqlServerFixture.CreateAdminContext();

@@ -59,7 +59,9 @@ public class IndexModel(CaselineDbContext db, AuditLog audit, TimeProvider clock
             var userName = People.TryGetValue(r.ActorId, out var person) ? person.UserName : "";
             csv.AppendJoin(',', new[]
             {
-                r.Id.ToString(CultureInfo.InvariantCulture), r.OccurredAtUtc.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture),
+                r.Id.ToString(CultureInfo.InvariantCulture),
+                // All seven decimal places SQL Server stores, so the report keeps the recorded time exactly (AU-7 item 2).
+                r.OccurredAtUtc.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ", CultureInfo.InvariantCulture),
                 r.EventType, r.Outcome.ToString(), r.ActorId, userName, r.SubjectType ?? "", r.SubjectId ?? "", r.Location, r.Source, r.Details ?? "",
             }.Select(CsvCell)).Append("\r\n");
         }
