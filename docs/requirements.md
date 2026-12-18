@@ -24,11 +24,11 @@ they are marked anything other than "Planned".
 | REQ-07 | After sign-in the user sees the date and time their account was last used | IA-2 |
 | REQ-08 | Password fields and MFA codes are never echoed back | IA-6 |
 | REQ-09 | Each role can do only what the roles table below allows; every denied attempt is refused server-side | AC-3, AC-6, AC-6(10) |
-| REQ-10 | The user who investigated a case cannot approve its closure | AC-5 |
-| REQ-11 | The administrator who manages accounts cannot read case content or manage the audit log | AC-5, AU-9(4) |
+| REQ-10 | The user who investigated a case cannot approve its closure | AC-5 (item 1.b.v) |
+| REQ-11 | The administrator who manages accounts cannot read case content or manage the audit log | AC-5 (items 1.b.ii, 1.e), AU-9(4) |
 | REQ-12 | Account creation, modification, enabling, disabling, and removal are audited | AC-2(4) |
 | REQ-13 | Accounts unused for 90 days are disabled | AC-2(3) |
-| REQ-14 | Each user record carries a user type (employee, contractor, temporary, vendor) | IA-4(4) |
+| REQ-14 | Each user record carries a user type (employee, contractor, temporary, intern, vendor) | IA-4(4) |
 | REQ-15 | Every audit record states what happened, when, where, the source, the outcome, and who or what was involved | AU-3 |
 | REQ-16 | Audit timestamps are stored in UTC | AU-8 |
 | REQ-17 | Audit records cannot be changed or deleted through the app, and the app's database login has no UPDATE or DELETE permission on the audit table | AU-9 |
@@ -51,7 +51,7 @@ they are marked anything other than "Planned".
 | REQ-34 | Only synthetic data appears anywhere, including seed data and screenshots | AC-22 |
 | REQ-35 | Every state-changing action on a case or an account writes its audit record in the same database transaction as the change; if the audit record cannot be written, the action does not happen | AU-5, AU-9, AU-12 (design choice, stricter than the text) |
 | REQ-36 | Security settings (lockout threshold and duration, MFA requirement, idle timeout, audit retention floor) come from deployment configuration, never from a screen in the app; a missing or invalid value makes the app refuse to start | CM-5, CM-6 |
-| REQ-37 | Audit records never contain passwords, MFA codes, session tokens, or complaint narrative; any user-supplied text copied into an audit record is length-bounded | AU-3, SI-11 |
+| REQ-37 | Audit records never contain passwords, MFA codes, session tokens, or complaint narrative; any user-supplied text copied into an audit record is length-bounded | AU-3 |
 | REQ-38 | Audit records are kept for at least a configured minimum number of days and cannot be pruned sooner | AU-11 |
 
 ## Roles
@@ -62,7 +62,7 @@ they are marked anything other than "Planned".
 | Investigator | work cases assigned to them (status changes, notes, requests for response), propose closure | see other investigators' cases; approve closure |
 | Supervisor | assign and reassign investigators, add notes, approve or return a proposed closure | approve closure of a case they investigated (REQ-10) |
 | Administrator | manage staff accounts and roles | read or edit complaints and cases, manage the audit log (REQ-11) |
-| Auditor | read and search the audit log (M4) | change anything; read complaints and cases |
+| Auditor | read, search and export the audit log | change anything; read complaints and cases |
 
 The case flow is: a member of the public files a complaint and gets a reference
 number; intake opens a case and routes it; a supervisor assigns an investigator;

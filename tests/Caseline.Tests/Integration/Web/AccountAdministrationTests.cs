@@ -56,6 +56,7 @@ public class AccountAdministrationTests
     [Category("REQ-12")]
     [Category("REQ-19")]
     [Category("REQ-14")]
+    [Category("REQ-15")]
     public async Task Creating_an_account_is_audited_and_records_the_user_type()
     {
         var admin = await _app.CreateAccountAsync(Roles.Administrator);
@@ -185,6 +186,22 @@ public class AccountAdministrationTests
         Assert.That(await db.Users.CountAsync(u => u.UserName == existing.UserName), Is.EqualTo(1));
         Assert.That(await db.AuditRecords.AnyAsync(a =>
             a.EventType == "Admin.AccountCreated" && a.Outcome == AuditOutcome.Failure && a.ActorId == admin.Id), Is.True);
+    }
+
+    [Test]
+    [Category("REQ-14")]
+    public async Task The_create_form_offers_every_user_type_IA_4_4_lists_including_intern()
+    {
+        using var browser = await _app.SignedInBrowserAsync(await _app.CreateAccountAsync(Roles.Administrator));
+
+        var (_, html) = await browser.GetAsync("/Admin/Users/Create");
+
+        foreach (var type in Enum.GetValues<UserType>())
+        {
+            Assert.That(html, Does.Contain($"<option value=\"{(int)type}\">{type}</option>"), type.ToString());
+        }
+
+        Assert.That(Enum.GetNames<UserType>(), Is.EquivalentTo(new[] { "Employee", "Contractor", "Temporary", "Intern", "Vendor" }));
     }
 
     [Test]

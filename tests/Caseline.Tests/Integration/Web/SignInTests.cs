@@ -129,6 +129,24 @@ public class SignInTests
     }
 
     [Test]
+    [Category("REQ-21")]
+    public async Task A_wrong_password_and_an_unknown_user_name_get_the_same_message()
+    {
+        // The message says how to fix the problem without revealing which part was wrong,
+        // so it cannot be used to find out which user names exist (SI-11 item 1).
+        var account = await _app.CreateAccountAsync(Roles.Investigator);
+        using var first = _app.NewBrowser();
+        using var second = _app.NewBrowser();
+
+        var (_, wrongPassword) = await first.SubmitPasswordAsync(account.UserName, "Not-The-Passw0rd!");
+        var (_, unknownUser) = await second.SubmitPasswordAsync("nobody.here", "Not-The-Passw0rd!");
+
+        string Message(string html) => System.Text.RegularExpressions.Regex.Match(html, "Sign-in failed\\.[^<]*").Value;
+        Assert.That(Message(wrongPassword), Does.StartWith("Sign-in failed. Check your user name and password."));
+        Assert.That(Message(unknownUser), Is.EqualTo(Message(wrongPassword)));
+    }
+
+    [Test]
     [Category("REQ-08")]
     public async Task A_failed_sign_in_does_not_echo_the_password()
     {

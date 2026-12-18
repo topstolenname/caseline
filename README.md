@@ -11,9 +11,20 @@ standard it addresses and the test that proves it.
 
 ## Status
 
-Under active development. **Milestones M0 (skeleton), M1 (audit backbone) and M2 (staff sign-in) are complete.** The matrix
-shows what is built and what is still planned; nothing is marked as
-implemented before its test passes.
+**Phase 1 is complete:** the public complaint form, staff sign-in with
+multi-factor authentication, the full case workflow, the audit trail and the
+auditor's screen. Of the 38 requirements in the
+[matrix](docs/traceability.md), 26 are implemented with passing tests, 3 are
+partial (each note says exactly what is missing), and 9 are planned for
+Phase 2 (CI, scanning, guides and similar). Nothing is marked as implemented
+before its test passes.
+
+| Area | Requirements | Where to look |
+|---|---|---|
+| Sign-in, MFA, lockout, sessions | REQ-01 to REQ-08 | `Pages/Account`, `Accounts/`, `SignInTests`, `LockoutTests` |
+| Roles and separation of duties | REQ-09 to REQ-11 | `Domain/Cases/CaseAccess.cs`, `Case.ApproveClosure`, `CaseWorkflowTests` |
+| Audit trail | REQ-15 to REQ-19, REQ-35 to REQ-38 | `Data/CaselineDbContext.cs`, `Data/DatabaseCommands.cs`, `AuditLogTests` |
+| Case workflow and data labels | REQ-05, REQ-20, REQ-21, REQ-25, REQ-26 | `Cases/CaseWorkflow.cs`, `Pages/Cases`, `Pages/Complaints` |
 
 ## Run it
 
@@ -40,6 +51,9 @@ its reference number. Then sign in as `intake.demo` to open and route a case,
 work it and propose closure, and `supervisor.demo` again to approve closing it.
 Each account is easiest in its own private browser window. The case page shows
 the full history, and each section carries its data classification label.
+Finally, sign in as `auditor.demo` and open **Audit log**: search for the case's
+reference number to see every step, who took it, from where, and with what
+outcome, or download the search as CSV.
 
 To start again from an empty database: `docker compose down -v`.
 
@@ -68,6 +82,16 @@ running.
 - It does not claim compliance with any standard. The matrix states which
   controls are implemented, which are partial, and which are not, with
   evidence.
+
+## How to review it
+
+1. Read [requirements](docs/requirements.md) (38 requirements and the roles
+   table), then the [matrix](docs/traceability.md). Each row names the
+   ENT-201 or KITS control, the code, the tests, and any gap.
+2. Run `dotnet test`. Every test is tagged with its requirement, so
+   `dotnet test --filter Category=REQ-10` runs the tests behind one row.
+3. Read [decisions](docs/DECISIONS.md) for the trade-offs, including where the
+   project departs from KITS and which parts of a control are not built.
 
 ## How it was built
 

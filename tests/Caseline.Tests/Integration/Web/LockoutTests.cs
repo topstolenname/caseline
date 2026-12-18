@@ -93,6 +93,7 @@ public class LockoutTests
     }
 
     [Test]
+    [Category("REQ-11")]
     public async Task An_administrator_cannot_unlock_or_change_their_own_account()
     {
         var admin = await _app.CreateAccountAsync(Roles.Administrator);
