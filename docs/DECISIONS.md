@@ -113,6 +113,26 @@ report PDF itself.
 
 **Date:** 2026-12-17
 **Decision:** The initial skeleton was pushed straight to `main` to create the
-repository. Branch protection was turned on immediately afterwards. Every later
-change reaches `main` by pull request (REQ-31).
+repository. A repository ruleset was then turned on for `main` (see D-010).
+Every later change reaches `main` by pull request.
 **Why:** A branch cannot be protected until it exists.
+
+## D-010: How REQ-31 (reviewed pull requests) is enforced
+
+**Date:** 2026-12-17
+**Decision:** The repository is public. An active GitHub ruleset on `main`
+requires every change to arrive by pull request, blocks force-pushes and branch
+deletion, and has no bypass list, so the owner cannot bypass it either. The
+human owner reviews each pull request against `REVIEW.md` and records that
+review as a pull request review comment before merging.
+**Why:** On a free GitHub account, branch rules are available only on public
+repositories. GitHub does not let an account approve a pull request it opened.
+The AI agent pushes with the owner's credentials, so the review is recorded as
+a comment, not a formal approval, and GitHub does not require it.
+**What this means for the matrix:** REQ-31 is "Partial". "Changes reach `main`
+only by pull request" is enforced by GitHub. "Reviewed by someone other than
+the author" (AC-5 item 1.f) is followed as a procedure and is visible in each
+pull request's history, but GitHub does not enforce it.
+**Rejected:** a separate machine-user account for the agent, which would let
+GitHub enforce a formal approval (the owner may revisit this). GitHub Pro (a
+paid plan) to keep the repository private with rules enforced.
