@@ -25,6 +25,17 @@ public class StartupConfigurationTests
         Assert.That(ex!.Message, Does.Contain("Security:LockoutMinutes"));
     }
 
+    [TestCase("0")]
+    [TestCase("-5")]
+    [Category("REQ-20")]
+    public void The_app_refuses_to_start_with_an_invalid_public_form_limit(string value)
+    {
+        using var factory = new TestAppFactory().With("PublicForm:SubmissionsPerTenMinutes", value);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+        Assert.That(ex!.Message, Does.Contain("PublicForm:SubmissionsPerTenMinutes"));
+    }
+
     [Test]
     public void The_app_refuses_to_start_without_a_database_connection_string()
     {

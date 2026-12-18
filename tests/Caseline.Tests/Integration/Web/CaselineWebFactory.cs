@@ -18,11 +18,15 @@ public sealed class CaselineWebFactory : WebApplicationFactory<Program>
 
     public TestClock Clock { get; } = new();
 
+    /// <summary>All tests share one client address, so the public form's limit is raised unless a test lowers it.</summary>
+    public int ComplaintSubmissionLimit { get; init; } = 1000;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Production");
         builder.UseSetting("ConnectionStrings:App", SqlServerFixture.AppConnectionString);
         builder.UseSetting("https_port", "443");
+        builder.UseSetting("PublicForm:SubmissionsPerTenMinutes", ComplaintSubmissionLimit.ToString());
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
     }
 

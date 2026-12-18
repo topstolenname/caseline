@@ -1,0 +1,12 @@
+@page
+@model Caseline.Web.Pages.Complaints.SubmittedModel
+@{
+    ViewData["Title"] = "Complaint received";
+}
+
+<h1>Complaint received</h1>
+<div class="notice" role="status">
+    <p>Your reference number is <strong class="reference">@Model.ReferenceNumber</strong>.</p>
+    <p>Keep it so you can quote it if you contact the @SiteInfo.AgencyName about this complaint.</p>
+</div>
+<p><a asp-page="/Index">Return to the home page</a></p>

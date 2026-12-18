@@ -20,6 +20,16 @@
                     @if (User.Identity?.IsAuthenticated == true)
                     {
                         <li><a asp-page="/Staff/Index">Staff home</a></li>
+                        @if (User.IsInRole(Caseline.Domain.Accounts.Roles.IntakeSpecialist))
+                        {
+                            <li><a asp-page="/Intake/Index">Intake</a></li>
+                        }
+                        @if (User.IsInRole(Caseline.Domain.Accounts.Roles.IntakeSpecialist)
+                            || User.IsInRole(Caseline.Domain.Accounts.Roles.Investigator)
+                            || User.IsInRole(Caseline.Domain.Accounts.Roles.Supervisor))
+                        {
+                            <li><a asp-page="/Cases/Index">Cases</a></li>
+                        }
                         @if (User.IsInRole(Caseline.Domain.Accounts.Roles.Administrator))
                         {
                             <li><a asp-page="/Admin/Users/Index">Staff accounts</a></li>
@@ -32,6 +42,7 @@
                     }
                     else
                     {
+                        <li><a asp-page="/Complaints/File">File a complaint</a></li>
                         <li><a asp-page="/Account/SignIn">Staff sign-in</a></li>
                     }
                     <li><a asp-page="/Privacy">Privacy and security</a></li>

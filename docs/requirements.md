@@ -23,7 +23,7 @@ they are marked anything other than "Planned".
 | REQ-06 | A session ends after 15 minutes of inactivity and requires full re-authentication | AC-12, SC-10 |
 | REQ-07 | After sign-in the user sees the date and time their account was last used | IA-2 |
 | REQ-08 | Password fields and MFA codes are never echoed back | IA-6 |
-| REQ-09 | Each role can do only what the table in section 5 allows; every denied attempt is refused server-side | AC-3, AC-6, AC-6(10) |
+| REQ-09 | Each role can do only what the roles table below allows; every denied attempt is refused server-side | AC-3, AC-6, AC-6(10) |
 | REQ-10 | The user who investigated a case cannot approve its closure | AC-5 |
 | REQ-11 | The administrator who manages accounts cannot read case content or manage the audit log | AC-5, AU-9(4) |
 | REQ-12 | Account creation, modification, enabling, disabling, and removal are audited | AC-2(4) |
@@ -53,6 +53,22 @@ they are marked anything other than "Planned".
 | REQ-36 | Security settings (lockout threshold and duration, MFA requirement, idle timeout, audit retention floor) come from deployment configuration, never from a screen in the app; a missing or invalid value makes the app refuse to start | CM-5, CM-6 |
 | REQ-37 | Audit records never contain passwords, MFA codes, session tokens, or complaint narrative; any user-supplied text copied into an audit record is length-bounded | AU-3, SI-11 |
 | REQ-38 | Audit records are kept for at least a configured minimum number of days and cannot be pruned sooner | AU-11 |
+
+## Roles
+
+| Role | Can | Cannot |
+|---|---|---|
+| Intake Specialist | read new complaints, create a case and classify it, route it to a unit | assign, work or close cases; read case notes |
+| Investigator | work cases assigned to them (status changes, notes, requests for response), propose closure | see other investigators' cases; approve closure |
+| Supervisor | assign and reassign investigators, add notes, approve or return a proposed closure | approve closure of a case they investigated (REQ-10) |
+| Administrator | manage staff accounts and roles | read or edit complaints and cases, manage the audit log (REQ-11) |
+| Auditor | read and search the audit log (M4) | change anything; read complaints and cases |
+
+The case flow is: a member of the public files a complaint and gets a reference
+number; intake opens a case and routes it; a supervisor assigns an investigator;
+the investigator works it and proposes a disposition; a supervisor who did not
+investigate it approves closing it. Statuses: New, In Triage, Assigned, In Review,
+Awaiting Response, Pending Closure, Closed.
 
 ## Notes on specific requirements
 

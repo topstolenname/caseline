@@ -352,3 +352,68 @@ published in `.env.example`. On a network-reachable machine, anyone could sign
 in first and enrol their own authenticator. Raised by an automated security
 review of the M2 commit. A hosted demo (Phase 3) needs its own answer: no demo
 administrator, a per-deployment password, or both.
+
+## D-024: The case workflow, and what was invented for it
+
+**Date:** 2026-12-18
+**Decision:**
+- Case categories, units and dispositions are generic lists invented for the
+  fictional bureau (`CaseEnums.cs`). They do not describe any real department's
+  organisation or process.
+- Separation of duties (REQ-10) is checked by the case itself: whoever was
+  **ever** assigned the case, or proposed its closure, cannot approve it. The
+  rule does not rely on each account having one role (D-021), so it still holds
+  if someone is given two roles.
+- Supervisors may add notes, as well as the assigned investigator (KITS 2970:
+  "collaboration among case handlers"). Intake sees cases, but not notes, which
+  are Confidential and not needed for intake's work.
+- Case history and notes are never changed or deleted, and complaints and cases
+  are never deleted. The app's database login is denied those permissions, as
+  it is for audit records.
+- Each case has a row version. A change submitted from an out-of-date page is
+  refused with a message, rather than overwriting someone else's change. Every
+  change, including adding a note, increases the case's `Revision` counter, so
+  the case row (and its row version) changes even when only a note was added.
+- If two people open a case for the same complaint at once, the database's
+  one-case-per-complaint index refuses the second, and the second person is told
+  a case already exists. Conflicts like this are not logged as audit failures
+  (`SaveConflicts`).
+- The role check always runs before input checks, so a caller who may not do an
+  action is refused and audited as Denied whatever they send.
+- Reference numbers are random (`CJ-` plus 8 characters for complaints, `K-year-`
+  plus 6 for cases), so nobody can find other complaints by counting.
+- The regulatory-basis lookup (statute citations) is **not built**. A statute is
+  cited only after its text has been read, and none has been read yet.
+- No statutory deadlines or legal rules are encoded.
+
+**Why:** KITS 2970's sentence ("creating, routing, tracing, assignment and closing
+of a case", plus collaboration) is the feature list. Everything beyond it is kept
+generic so the app does not claim to model a real agency.
+
+## D-025: Input validation and the NUL character
+
+**Date:** 2026-12-18
+**Decision:** Every form is checked on the server for length, pattern, allowed
+values and character set (REQ-20). Text fields refuse control characters
+(`PlainTextAttribute`); long text fields allow line breaks and tabs. A value
+outside a list (for example a unit number that does not exist) is refused with
+a message that says what to do.
+**Observed:** a form that contains a NUL character is refused by ASP.NET Core
+with an empty 400 response before the page's own check runs. The component that
+refuses it was not identified (its log did not reach the test output). Nothing is
+saved, and a test confirms that. The user sees no friendly message in that one
+case; other control characters get the page's message.
+
+## D-026: The public form is rate-limited
+
+**Date:** 2026-12-18
+**Decision:** `POST /Complaints/File` is limited per client address
+(`PublicForm:SubmissionsPerTenMinutes`, default 10) using ASP.NET Core's built-in
+rate limiter. Over the limit, the response is 429 with a plain message. The check uses the page
+that routing resolved, not the URL text, so other spellings of the address share
+the limit. A limit outside 1 to 1000 stops the app at startup.
+**Why:** The form needs no sign-in, so without a limit one client could fill the
+intake queue. **Limitation:** behind a proxy or load balancer every client would
+share the proxy's address; the forwarded-address header would then need
+configuring. The local stack has no proxy. There is no CAPTCHA, because it would
+need an outside service.

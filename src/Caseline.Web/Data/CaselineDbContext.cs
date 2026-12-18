@@ -1,5 +1,6 @@
 using Caseline.Domain.Auditing;
 using Caseline.Domain.Cases;
+using Caseline.Domain.Complaints;
 using Caseline.Web.Accounts;
 using Caseline.Web.Auditing;
 using Microsoft.AspNetCore.Identity;
@@ -22,7 +23,9 @@ namespace Caseline.Web.Data;
 /// an audit record that the calling code added.</item>
 /// </list>
 /// One SaveChanges call is one database transaction, so if an audit record
-/// cannot be written, the change is rolled back too (REQ-35).
+/// cannot be written, the change is rolled back too (REQ-35). A conflict with
+/// someone else's change (<see cref="SaveConflicts"/>) also rolls both back, but
+/// is the caller's to report, so it is not logged as an audit failure.
 /// </summary>
 public class CaselineDbContext(
     DbContextOptions<CaselineDbContext> options,
@@ -33,7 +36,15 @@ public class CaselineDbContext(
 {
     public const string AuditSchema = "audit";
 
+    public const int UserIdMaxLength = 64;
+
+    public DbSet<Complaint> Complaints => Set<Complaint>();
+
     public DbSet<Case> Cases => Set<Case>();
+
+    public DbSet<CaseEvent> CaseEvents => Set<CaseEvent>();
+
+    public DbSet<CaseNote> CaseNotes => Set<CaseNote>();
 
     public DbSet<AuditRecord> AuditRecords => Set<AuditRecord>();
 
@@ -65,12 +76,61 @@ public class CaselineDbContext(
             audit.HasIndex(a => a.OccurredAtUtc);
         });
 
+        modelBuilder.Entity<Complaint>(c =>
+        {
+            c.HasKey(x => x.Id);
+            c.Property(x => x.ReferenceNumber).HasMaxLength(Complaint.ReferenceNumberLength).IsUnicode(false);
+            c.HasIndex(x => x.ReferenceNumber).IsUnique();
+            c.Property(x => x.ComplainantName).HasMaxLength(Complaint.NameMaxLength);
+            c.Property(x => x.ContactEmail).HasMaxLength(Complaint.EmailMaxLength);
+            c.Property(x => x.ContactPhone).HasMaxLength(Complaint.PhoneMaxLength);
+            c.Property(x => x.SubjectType).HasConversion<string>().HasMaxLength(30);
+            c.Property(x => x.SubjectName).HasMaxLength(Complaint.SubjectNameMaxLength);
+            c.Property(x => x.Narrative).HasMaxLength(Complaint.NarrativeMaxLength);
+            c.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+            c.HasIndex(x => x.Status);
+        });
+
         modelBuilder.Entity<Case>(c =>
         {
             c.HasKey(x => x.Id);
-            c.Property(x => x.ReferenceNumber).HasMaxLength(Case.ReferenceNumberMaxLength).IsUnicode(false);
+            c.Property(x => x.ReferenceNumber).HasMaxLength(Case.ReferenceNumberLength).IsUnicode(false);
             c.HasIndex(x => x.ReferenceNumber).IsUnique();
             c.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+            c.Property(x => x.Category).HasConversion<string>().HasMaxLength(40);
+            c.Property(x => x.Unit).HasConversion<string>().HasMaxLength(40);
+            c.Property(x => x.ProposedDisposition).HasConversion<string>().HasMaxLength(40);
+            c.Property(x => x.AssignedInvestigatorId).HasMaxLength(UserIdMaxLength);
+            c.Property(x => x.ClosureProposedById).HasMaxLength(UserIdMaxLength);
+            c.Property(x => x.ClosedById).HasMaxLength(UserIdMaxLength);
+            c.Property(x => x.RowVersion).IsRowVersion();
+            c.HasIndex(x => x.AssignedInvestigatorId);
+
+            // One case per complaint.
+            c.HasOne(x => x.Complaint).WithOne().HasForeignKey<Case>(x => x.ComplaintId).OnDelete(DeleteBehavior.Restrict);
+            c.HasIndex(x => x.ComplaintId).IsUnique();
+
+            // History and notes are reached through the case, which is the only code that adds them.
+            c.HasMany(x => x.Events).WithOne().HasForeignKey(e => e.CaseId).OnDelete(DeleteBehavior.Restrict);
+            c.Navigation(x => x.Events).UsePropertyAccessMode(PropertyAccessMode.Field);
+            c.HasMany(x => x.Notes).WithOne().HasForeignKey(n => n.CaseId).OnDelete(DeleteBehavior.Restrict);
+            c.Navigation(x => x.Notes).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<CaseEvent>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.ActorId).HasMaxLength(UserIdMaxLength);
+            e.Property(x => x.SubjectUserId).HasMaxLength(UserIdMaxLength);
+            e.Property(x => x.Summary).HasMaxLength(CaseEvent.SummaryMaxLength);
+        });
+
+        modelBuilder.Entity<CaseNote>(n =>
+        {
+            n.HasKey(x => x.Id);
+            n.Property(x => x.AuthorId).HasMaxLength(UserIdMaxLength);
+            n.Property(x => x.Text).HasMaxLength(CaseNote.TextMaxLength);
         });
     }
 
@@ -81,7 +141,7 @@ public class CaselineDbContext(
         {
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
-        catch (DbUpdateException ex) when (HasPendingAuditRecords())
+        catch (DbUpdateException ex) when (HasPendingAuditRecords() && !SaveConflicts.IsConflict(ex))
         {
             LogAuditFailure(ex);
             throw;
@@ -95,7 +155,7 @@ public class CaselineDbContext(
         {
             return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
-        catch (DbUpdateException ex) when (HasPendingAuditRecords())
+        catch (DbUpdateException ex) when (HasPendingAuditRecords() && !SaveConflicts.IsConflict(ex))
         {
             LogAuditFailure(ex);
             throw;

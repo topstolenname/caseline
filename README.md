@@ -34,10 +34,20 @@ so your browser will warn you once. Plain HTTP on port 8080 redirects to HTTPS.
 add the account to an authenticator app (such as Microsoft Authenticator or
 Google Authenticator) using the setup key shown, then enter its 6-digit code.
 
+**Try the workflow.** File a complaint from the home page (no sign-in) and note
+its reference number. Then sign in as `intake.demo` to open and route a case,
+`supervisor.demo` to assign it to `investigator.demo`, `investigator.demo` to
+work it and propose closure, and `supervisor.demo` again to approve closing it.
+Each account is easiest in its own private browser window. The case page shows
+the full history, and each section carries its data classification label.
+
 To start again from an empty database: `docker compose down -v`.
 
 To run the tests you need the .NET 10 SDK, and Docker running, because the
-integration tests start their own SQL Server: `dotnet test`.
+integration tests start their own SQL Server: `dotnet test`. If a run stops at
+once with "Internal CLR error (0x80131506)", run `dotnet build-server shutdown`
+and try again; it has happened occasionally when old build processes were still
+running.
 
 ## What it is
 

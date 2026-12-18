@@ -1,0 +1,29 @@
+@page "{id:int}"
+@model Caseline.Web.Pages.Intake.ComplaintModel
+@using Caseline.Domain.Cases
+@using Caseline.Domain.Classification
+@using Caseline.Domain.Complaints
+@{
+    ViewData["Title"] = $"Complaint {Model.Complaint.ReferenceNumber}";
+}
+
+<h1>Complaint @Model.Complaint.ReferenceNumber</h1>
+<p>Submitted @Model.Complaint.SubmittedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC. Status: @Model.Complaint.Status.</p>
+
+<partial name="_ComplaintDetails" model="Model.Complaint" />
+
+@if (Model.Complaint.Status == ComplaintStatus.Received)
+{
+    <h2>Open a case</h2>
+    <div asp-validation-summary="All" class="error-summary" role="alert"></div>
+    <form method="post" class="form" novalidate>
+        <div class="field">
+            <label asp-for="Category">Category</label>
+            <select asp-for="Category" asp-items="Html.GetEnumSelectList<CaseCategory>()">
+                <option value="">Choose…</option>
+            </select>
+            <span asp-validation-for="Category" class="field-error"></span>
+        </div>
+        <button type="submit">Open case</button>
+    </form>
+}

@@ -38,7 +38,7 @@ public class CreateModel(
 
         [Required(ErrorMessage = "Enter the person's full name.")]
         [StringLength(ApplicationUser.DisplayNameMaxLength, ErrorMessage = "Names are at most 100 characters.")]
-        [RegularExpression(@"^[\p{L}][\p{L} .'\-]*$", ErrorMessage = "Use letters, spaces, dots, apostrophes and hyphens only.")]
+        [RegularExpression(@"^[\p{L}][\p{L} .'\-]*\z", ErrorMessage = "Use letters, spaces, dots, apostrophes and hyphens only.")]
         public string DisplayName { get; set; } = "";
 
         [Required(ErrorMessage = "Choose a user type.")]

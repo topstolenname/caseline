@@ -1,0 +1,21 @@
+@model Caseline.Domain.Complaints.Complaint
+@using Caseline.Domain.Classification
+<section aria-labelledby="complaint-about">
+    <h2 id="complaint-about">About the complaint <partial name="_Classification" model="Classifications.ComplaintSummary" /></h2>
+    <dl class="details">
+        <dt>Reference</dt><dd>@Model.ReferenceNumber</dd>
+        <dt>About</dt><dd>@Model.SubjectType: @Model.SubjectName</dd>
+    </dl>
+</section>
+<section aria-labelledby="complainant">
+    <h2 id="complainant">Complainant <partial name="_Classification" model="Classifications.ComplainantDetails" /></h2>
+    <dl class="details">
+        <dt>Name</dt><dd>@Model.ComplainantName</dd>
+        <dt>Email</dt><dd>@(Model.ContactEmail ?? "Not given")</dd>
+        <dt>Phone</dt><dd>@(Model.ContactPhone ?? "Not given")</dd>
+    </dl>
+</section>
+<section aria-labelledby="narrative">
+    <h2 id="narrative">What happened <partial name="_Classification" model="Classifications.ComplaintNarrative" /></h2>
+    <p class="narrative">@Model.Narrative</p>
+</section>
