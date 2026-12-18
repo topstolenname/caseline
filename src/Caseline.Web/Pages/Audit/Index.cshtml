@@ -1,0 +1,103 @@
+@page
+@model Caseline.Web.Pages.Audit.IndexModel
+@using Caseline.Domain.Auditing
+@using Caseline.Domain.Classification
+@using Caseline.Web.Auditing
+@{
+    ViewData["Title"] = "Audit log";
+}
+
+<h1>Audit log <partial name="_Classification" model="Classifications.AuditRecords" /></h1>
+<p>Read-only. Times are UTC. Your searches and exports are recorded in this log too.</p>
+
+<div asp-validation-summary="All" class="error-summary" role="alert"></div>
+<form method="get" class="filters" novalidate>
+    <div class="field">
+        <label asp-for="Search.From">From (YYYY-MM-DD)</label>
+        <input asp-for="Search.From" type="date" />
+    </div>
+    <div class="field">
+        <label asp-for="Search.To">To (YYYY-MM-DD)</label>
+        <input asp-for="Search.To" type="date" />
+    </div>
+    <div class="field">
+        <label asp-for="Search.EventType">Event type starts with</label>
+        <input asp-for="Search.EventType" placeholder="Case." />
+    </div>
+    <div class="field">
+        <label asp-for="Search.Outcome">Outcome</label>
+        <select asp-for="Search.Outcome" asp-items="Html.GetEnumSelectList<AuditOutcome>()"><option value="">Any</option></select>
+    </div>
+    <div class="field">
+        <label asp-for="Search.Actor">Who (user name)</label>
+        <input asp-for="Search.Actor" placeholder="supervisor.demo" />
+    </div>
+    <div class="field">
+        <label asp-for="Search.Subject">Subject contains</label>
+        <input asp-for="Search.Subject" placeholder="K-2026-" />
+    </div>
+    <div class="field">
+        <label asp-for="Search.Sort">Sort</label>
+        <select asp-for="Search.Sort" asp-items="Html.GetEnumSelectList<AuditSort>()"></select>
+    </div>
+    <div class="filter-buttons">
+        <button type="submit">Search</button>
+        <button type="submit" name="handler" value="Csv" class="secondary">Download CSV</button>
+        <a asp-page="Index">Clear</a>
+    </div>
+</form>
+
+@if (ViewData.ModelState.IsValid)
+{
+    <p data-testid="total">@Model.Total matching records. Page @Model.Search.Page of @Model.PageCount.</p>
+    <div class="table-scroll">
+        <table class="audit">
+            <thead>
+                <tr>
+                    <th scope="col">When (UTC)</th><th scope="col">Event</th><th scope="col">Outcome</th><th scope="col">Who</th>
+                    <th scope="col">Subject</th><th scope="col">Where</th><th scope="col">Source</th><th scope="col">Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Results)
+                {
+                    <tr>
+                        <td>@r.OccurredAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@r.EventType</td>
+                        <td>@r.Outcome</td>
+                        <td>@Model.Who(r.ActorId)</td>
+                        <td>@r.SubjectType @r.SubjectId</td>
+                        <td>@r.Location</td>
+                        <td>@r.Source</td>
+                        <td>@r.Details</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <nav aria-label="Pages" class="pager">
+        @if (Model.Search.Page > 1)
+        {
+            <a asp-all-route-data="@PageRoute(Model.Search.Page - 1)">Previous page</a>
+        }
+        @if (Model.Search.Page < Model.PageCount)
+        {
+            <a asp-all-route-data="@PageRoute(Model.Search.Page + 1)">Next page</a>
+        }
+    </nav>
+}
+
+@functions {
+    private Dictionary<string, string> PageRoute(int page)
+    {
+        var s = Model.Search;
+        var route = new Dictionary<string, string> { ["Search.Page"] = page.ToString(), ["Search.Sort"] = ((int)s.Sort).ToString() };
+        if (s.From is { } from) route["Search.From"] = from.ToString("yyyy-MM-dd");
+        if (s.To is { } to) route["Search.To"] = to.ToString("yyyy-MM-dd");
+        if (!string.IsNullOrWhiteSpace(s.EventType)) route["Search.EventType"] = s.EventType;
+        if (s.Outcome is { } outcome) route["Search.Outcome"] = ((int)outcome).ToString();
+        if (!string.IsNullOrWhiteSpace(s.Actor)) route["Search.Actor"] = s.Actor;
+        if (!string.IsNullOrWhiteSpace(s.Subject)) route["Search.Subject"] = s.Subject;
+        return route;
+    }
+}

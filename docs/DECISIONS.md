@@ -223,11 +223,14 @@ against REQ-22 when that row is completed in M2.
 **Decision:** A locked account stays locked for 120 minutes or until an
 administrator unlocks it. There is no self-service unlock or password reset for
 any account, and an administrator cannot unlock or change their own account.
-**Why:** ENT-201 AC-7 item 2 *permits* non-privileged users to unlock their own
-accounts "if productivity is hindered", and item 3 prohibits it for privileged
-accounts. Leaving self-service out for everyone is the more restrictive option,
-removes a whole feature (and its attack surface), and keeps the rule easy to
-explain. A real agency might add self-service for non-privileged users.
+**Why:** ENT-201 AC-7 item 2 says agencies shall ensure service providers
+"permit non-privileged account users to unlock their respective account via
+self-service prior to the 120 minutes lock out period if productivity is
+hindered", and item 3 prohibits it for privileged accounts. This app does not
+build item 2: leaving self-service out removes a whole feature (and its attack
+surface) and keeps the rule easy to explain. The matrix records item 2 as not
+implemented. A real deployment would add self-service unlock for non-privileged
+users, with its own identity check.
 **Rejected:** self-service unlock for non-privileged users.
 
 ## D-017: How account events and sign-in events are audited
@@ -417,3 +420,24 @@ intake queue. **Limitation:** behind a proxy or load balancer every client would
 share the proxy's address; the forwarded-address header would then need
 configuring. The local stack has no proxy. There is no CAPTCHA, because it would
 need an outside service.
+
+## D-027: The auditor's screen
+
+**Date:** 2026-12-18
+**Decision:**
+- `/Audit` is open to the Auditor role only. It reads audit records and never
+  changes them; there is no button or handler that writes anything except the
+  auditor's own `Audit.Searched` and `Audit.Exported` records, so use of the
+  audit log can itself be reviewed.
+- Filters: a UTC date range, event type (starts with, so `Case.` finds every case
+  event), outcome, person (a staff user name, or an id such as `anonymous`), and
+  subject (contains, for reference numbers). Sorts: newest first (default), oldest
+  first, by event type, or by person; within a group, records stay in time order.
+- The same search can be downloaded as a CSV report (up to 10,000 records). A cell
+  that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so opening the
+  report in a spreadsheet cannot run a formula that someone typed into the app.
+
+**Why:** AU-7(1) asks for the capability "to process, sort, and search audit
+records for events of interest"; AU-7 asks for on-demand reports that do "not
+alter the original content or time-ordering of audit records". AU-6 (reviewing
+the records and reporting findings) is the auditor's job, not the app's.

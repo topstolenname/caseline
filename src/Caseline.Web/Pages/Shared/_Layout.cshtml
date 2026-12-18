@@ -30,6 +30,10 @@
                         {
                             <li><a asp-page="/Cases/Index">Cases</a></li>
                         }
+                        @if (User.IsInRole(Caseline.Domain.Accounts.Roles.Auditor))
+                        {
+                            <li><a asp-page="/Audit/Index">Audit log</a></li>
+                        }
                         @if (User.IsInRole(Caseline.Domain.Accounts.Roles.Administrator))
                         {
                             <li><a asp-page="/Admin/Users/Index">Staff accounts</a></li>

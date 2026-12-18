@@ -135,6 +135,8 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Administrators", p => p.RequireRole(Roles.Administrator))
     // REQ-11: administrators and auditors hold none of these roles, so they never reach complaint or case pages.
     .AddPolicy("Intake", p => p.RequireRole(Roles.IntakeSpecialist))
+    // REQ-11, AU-9(4): only auditors read the audit log. Nobody can change it through the app (REQ-17).
+    .AddPolicy("Auditors", p => p.RequireRole(Roles.Auditor))
     .AddPolicy("CaseWorkers", p => p.RequireRole(Roles.IntakeSpecialist, Roles.Investigator, Roles.Supervisor));
 
 builder.Services.AddRazorPages(pages =>
@@ -151,6 +153,7 @@ builder.Services.AddRazorPages(pages =>
     pages.Conventions.AuthorizeFolder("/Admin", "Administrators");
     pages.Conventions.AuthorizeFolder("/Intake", "Intake");
     pages.Conventions.AuthorizeFolder("/Cases", "CaseWorkers");
+    pages.Conventions.AuthorizeFolder("/Audit", "Auditors");
 });
 
 var app = builder.Build();
