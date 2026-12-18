@@ -48,7 +48,7 @@ anything other than "Planned".
 | REQ-28 | CM-10 | | | Planned (Phase 2) | |
 | REQ-29 | RA-5, SI-2, SA-11 | | | Planned (Phase 2) | |
 | REQ-30 | SA-11, CM-3(2) | | | Planned (Phase 2) | |
-| REQ-31 | AC-5 (item 1.f), SA-10 | | | Planned (Phase 2) | |
+| REQ-31 | AC-5 (item 1.f), SA-10 | GitHub ruleset "main: pull requests only" (no bypass); `REVIEW.md` | Configuration: repository ruleset on `main` | Partial | PR-only is enforced. Review by someone other than the author is a procedure: the author is the AI agent and the reviewer is the human, and the review is recorded as a PR comment, not an enforced approval. See D-010. |
 | REQ-32 | SA-5 | | | Planned (Phase 2) | |
 | REQ-33 | SA-22 | | | Planned (Phase 2) | |
 | REQ-34 | AC-22 | | | Planned (Phase 2) | |
