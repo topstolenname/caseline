@@ -2,6 +2,7 @@
 @model Caseline.Web.Pages.Audit.IndexModel
 @using Caseline.Domain.Auditing
 @using Caseline.Domain.Classification
+@using System.Globalization
 @using Caseline.Web.Auditing
 @{
     ViewData["Title"] = "Audit log";
@@ -91,11 +92,15 @@
     private Dictionary<string, string> PageRoute(int page)
     {
         var s = Model.Search;
-        var route = new Dictionary<string, string> { ["Search.Page"] = page.ToString(), ["Search.Sort"] = ((int)s.Sort).ToString() };
-        if (s.From is { } from) route["Search.From"] = from.ToString("yyyy-MM-dd");
-        if (s.To is { } to) route["Search.To"] = to.ToString("yyyy-MM-dd");
+        var route = new Dictionary<string, string>
+        {
+            ["Search.Page"] = page.ToString(CultureInfo.InvariantCulture),
+            ["Search.Sort"] = ((int)s.Sort).ToString(CultureInfo.InvariantCulture),
+        };
+        if (s.From is { } from) route["Search.From"] = from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (s.To is { } to) route["Search.To"] = to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (!string.IsNullOrWhiteSpace(s.EventType)) route["Search.EventType"] = s.EventType;
-        if (s.Outcome is { } outcome) route["Search.Outcome"] = ((int)outcome).ToString();
+        if (s.Outcome is { } outcome) route["Search.Outcome"] = ((int)outcome).ToString(CultureInfo.InvariantCulture);
         if (!string.IsNullOrWhiteSpace(s.Actor)) route["Search.Actor"] = s.Actor;
         if (!string.IsNullOrWhiteSpace(s.Subject)) route["Search.Subject"] = s.Subject;
         return route;

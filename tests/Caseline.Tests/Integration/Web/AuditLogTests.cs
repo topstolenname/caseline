@@ -60,12 +60,14 @@ public class AuditLogTests
 
     [Test]
     [Category("REQ-18")]
+    [Category("REQ-25")]
     public async Task An_auditor_can_search_by_subject_and_sees_newest_first_by_default()
     {
         var html = await SearchAsync("");
 
         Assert.That(html, Does.Contain("5 matching records"));
         Assert.That(EventsIn(html), Is.EqualTo(new[] { "Case.Assigned", "Case.AddNote", "Case.Routed", "SignIn.Failed", "Case.Opened" }));
+        Assert.That(html, Does.Contain("classification-confidential"), "the audit log is labelled Confidential (REQ-25)");
     }
 
     [Test]
@@ -84,6 +86,7 @@ public class AuditLogTests
     [TestCase("Search.Outcome=3", 1)] // Denied
     [TestCase("Search.From=2026-03-03&Search.To=2026-03-04", 2)]
     [TestCase("Search.From=2027-01-01", 0)]
+    [TestCase("Search.From=2026-03-01&Search.To=9999-12-31", 5)] // the last possible date means no upper limit
     [Category("REQ-18")]
     public async Task An_auditor_can_filter_by_event_outcome_and_date(string query, int expected)
     {

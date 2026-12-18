@@ -15,7 +15,7 @@ namespace Caseline.Web.Pages.Audit;
 /// export is itself audited, so the use of the audit log can be reviewed too.
 /// </summary>
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class IndexModel(CaselineDbContext db, AuditLog audit) : PageModel
+public class IndexModel(CaselineDbContext db, AuditLog audit, TimeProvider clock) : PageModel
 {
     [BindProperty(SupportsGet = true)]
     public AuditSearch Search { get; set; } = new();
@@ -64,7 +64,7 @@ public class IndexModel(CaselineDbContext db, AuditLog audit) : PageModel
             }.Select(CsvCell)).Append("\r\n");
         }
 
-        var name = $"caseline-audit-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
+        var name = $"caseline-audit-{clock.GetUtcNow().UtcDateTime.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.csv";
         return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv; charset=utf-8", name);
     }
 

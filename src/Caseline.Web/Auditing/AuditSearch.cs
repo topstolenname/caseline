@@ -83,7 +83,8 @@ public sealed class AuditSearch
             query = query.Where(a => a.OccurredAtUtc >= start);
         }
 
-        if (To is { } to)
+        // The last possible date has no "next day" to stop before, so it means "no upper limit".
+        if (To is { } to && to < DateOnly.MaxValue)
         {
             var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
             query = query.Where(a => a.OccurredAtUtc < end);
