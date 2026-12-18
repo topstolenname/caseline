@@ -1,0 +1,72 @@
+using Caseline.Web.Data;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Testcontainers.MsSql;
+
+namespace Caseline.Tests.Integration;
+
+/// <summary>
+/// Starts one real SQL Server container for all integration tests, then runs the
+/// app's own setup command against it, so the tests check the same schema and
+/// permissions that a deployment gets. Requires Docker.
+/// </summary>
+[SetUpFixture]
+public class SqlServerFixture
+{
+    private static MsSqlContainer? _container;
+
+    /// <summary>The database owner's connection (what setup-database and prune-audit use).</summary>
+    public static string AdminConnectionString { get; private set; } = "";
+
+    /// <summary>The restricted login the web app uses.</summary>
+    public static string AppConnectionString { get; private set; } = "";
+
+    [OneTimeSetUp]
+    public async Task StartSqlServer()
+    {
+        _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+        await _container.StartAsync();
+
+        AdminConnectionString = new SqlConnectionStringBuilder(_container.GetConnectionString())
+        {
+            InitialCatalog = "CaselineTests",
+        }.ConnectionString;
+
+        var appPassword = "App-" + Guid.NewGuid().ToString("N") + "!";
+        await DatabaseCommands.SetupAsync(AdminConnectionString, appPassword, NullLoggerFactory.Instance);
+
+        AppConnectionString = new SqlConnectionStringBuilder(AdminConnectionString)
+        {
+            UserID = DatabaseCommands.AppLoginName,
+            Password = appPassword,
+        }.ConnectionString;
+    }
+
+    [OneTimeTearDown]
+    public async Task StopSqlServer()
+    {
+        if (_container is not null)
+        {
+            await _container.DisposeAsync();
+        }
+    }
+
+    /// <summary>A context that connects the way the web app does.</summary>
+    public static CaselineDbContext CreateAppContext() => CreateContext(AppConnectionString);
+
+    public static CaselineDbContext CreateAdminContext() => CreateContext(AdminConnectionString);
+
+    /// <summary>Runs one SQL statement as the database owner.</summary>
+    public static async Task ExecuteAsAdminAsync(string sql)
+    {
+        await using var connection = new SqlConnection(AdminConnectionString);
+        await connection.OpenAsync();
+        await using var command = new SqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static CaselineDbContext CreateContext(string connectionString) =>
+        new(new DbContextOptionsBuilder<CaselineDbContext>().UseSqlServer(connectionString).Options,
+            NullLogger<CaselineDbContext>.Instance);
+}

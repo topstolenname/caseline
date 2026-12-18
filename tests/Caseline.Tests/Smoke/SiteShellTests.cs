@@ -1,5 +1,4 @@
 using Caseline.Web;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Caseline.Tests.Smoke;
 
@@ -10,10 +9,10 @@ namespace Caseline.Tests.Smoke;
 [TestFixture]
 public class SiteShellTests
 {
-    private WebApplicationFactory<Program> _factory = null!;
+    private TestAppFactory _factory = null!;
 
     [OneTimeSetUp]
-    public void StartApp() => _factory = new WebApplicationFactory<Program>();
+    public void StartApp() => _factory = new TestAppFactory();
 
     [OneTimeTearDown]
     public void StopApp() => _factory.Dispose();
