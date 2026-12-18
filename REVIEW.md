@@ -24,6 +24,11 @@ request.
       Hiding a button doesn't count.
 - [ ] An investigator cannot approve closure of a case they investigated, and
       that is enforced in the domain rule, not only in the UI.
+- [ ] Every case change goes through `CaseWorkflow` (role check, then the
+      case's own rules, then the change and its audit record in one save).
+      No page changes a case directly.
+- [ ] A new case action is refused for every role the roles table does not
+      allow, and a test posts to it directly as one of those roles.
 - [ ] Administrators cannot reach case content or change the audit log.
 - [ ] Any new public page (one that needs no sign-in) is added deliberately to
       the `AllowAnonymous` list in `Program.cs`, and nothing else is.
@@ -37,6 +42,8 @@ request.
       or invalid.
 
 ## Input and errors (REQ-20, REQ-21, REQ-23)
+- [ ] Complaint narrative and note text never reach the audit log or the case
+      history summary (REQ-37).
 - [ ] All input is validated on the server for length, character set and allowed
       values.
 - [ ] Error pages and messages reveal no stack traces, SQL, or file paths.

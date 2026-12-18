@@ -1,0 +1,58 @@
+@page
+@model Caseline.Web.Pages.Complaints.FileModel
+@using Caseline.Domain.Complaints
+@{
+    ViewData["Title"] = "File a complaint";
+}
+
+<h1>File a complaint</h1>
+
+<partial name="_PublicSystemNotice" />
+
+<p>Use this form to tell the @SiteInfo.AgencyName about a problem with an insurance company, agent or adjuster.
+    You will get a reference number when you submit it.</p>
+
+<div asp-validation-summary="All" class="error-summary" role="alert"></div>
+<form method="post" class="form" novalidate>
+    <fieldset>
+        <legend>About you</legend>
+        <div class="field">
+            <label asp-for="Input.ComplainantName">Your name</label>
+            <input asp-for="Input.ComplainantName" autocomplete="name" />
+            <span asp-validation-for="Input.ComplainantName" class="field-error"></span>
+        </div>
+        <p class="hint">Give an email address, a phone number, or both.</p>
+        <div class="field">
+            <label asp-for="Input.ContactEmail">Email address</label>
+            <input asp-for="Input.ContactEmail" type="email" autocomplete="email" />
+            <span asp-validation-for="Input.ContactEmail" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Input.ContactPhone">Phone number</label>
+            <input asp-for="Input.ContactPhone" type="tel" autocomplete="tel" />
+            <span asp-validation-for="Input.ContactPhone" class="field-error"></span>
+        </div>
+    </fieldset>
+    <fieldset>
+        <legend>Your complaint</legend>
+        <div class="field">
+            <label asp-for="Input.SubjectType">Who is the complaint about?</label>
+            <select asp-for="Input.SubjectType" asp-items="Html.GetEnumSelectList<ComplaintSubjectType>()">
+                <option value="">Choose…</option>
+            </select>
+            <span asp-validation-for="Input.SubjectType" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Input.SubjectName">Name of the company or person</label>
+            <input asp-for="Input.SubjectName" />
+            <span asp-validation-for="Input.SubjectName" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Input.Narrative">What happened?</label>
+            <p class="hint">20 to 4,000 characters. Include dates and any policy or claim numbers.</p>
+            <textarea asp-for="Input.Narrative" rows="8"></textarea>
+            <span asp-validation-for="Input.Narrative" class="field-error"></span>
+        </div>
+    </fieldset>
+    <button type="submit">Submit complaint</button>
+</form>

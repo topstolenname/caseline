@@ -1,0 +1,164 @@
+@page "{id:int}"
+@model Caseline.Web.Pages.Cases.DetailsModel
+@using Caseline.Domain.Cases
+@using Caseline.Domain.Classification
+@{
+    ViewData["Title"] = $"Case {Model.Case.ReferenceNumber}";
+}
+
+<h1>Case @Model.Case.ReferenceNumber</h1>
+
+@if (Model.Message is not null)
+{
+    <div class="notice" role="status"><p>@Model.Message</p></div>
+}
+
+<section aria-labelledby="case-summary">
+    <h2 id="case-summary">Case <partial name="_Classification" model="Classifications.CaseDetails" /></h2>
+    <dl class="details">
+        <dt>Status</dt><dd>@Model.Case.Status</dd>
+        <dt>Category</dt><dd>@Model.Case.Category</dd>
+        <dt>Unit</dt><dd>@(Model.Case.Unit?.ToString() ?? "Not routed")</dd>
+        <dt>Investigator</dt><dd>@(Model.Case.AssignedInvestigatorId is null ? "Not assigned" : Model.Name(Model.Case.AssignedInvestigatorId))</dd>
+        @if (Model.Case.ProposedDisposition is { } proposed)
+        {
+            <dt>Proposed disposition</dt><dd>@proposed (proposed by @Model.Name(Model.Case.ClosureProposedById))</dd>
+        }
+        @if (Model.Case.ClosedAtUtc is { } closedAt)
+        {
+            <dt>Closed</dt><dd>@closedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC by @Model.Name(Model.Case.ClosedById)</dd>
+        }
+    </dl>
+</section>
+
+@* Each form carries the version of the case shown on this page, so a change made from an out-of-date page is refused. *@
+@if (Model.CanRoute || Model.CanAssign || Model.CanWork || Model.CanDecideClosure)
+{
+    <section aria-labelledby="actions" class="actions">
+        <h2 id="actions">Actions</h2>
+
+        @if (Model.CanRoute)
+        {
+            <form method="post" asp-page-handler="Route" class="form">
+                <input type="hidden" asp-for="Version" />
+                <div class="field">
+                    <label asp-for="Unit">Route to unit</label>
+                    <select asp-for="Unit" asp-items="Html.GetEnumSelectList<CaseUnit>()"><option value="">Choose…</option></select>
+                </div>
+                <button type="submit">Route</button>
+            </form>
+        }
+
+        @if (Model.CanAssign)
+        {
+            <form method="post" asp-page-handler="Assign" class="form">
+                <input type="hidden" asp-for="Version" />
+                <div class="field">
+                    <label asp-for="InvestigatorId">@(Model.Case.AssignedInvestigatorId is null ? "Assign to investigator" : "Reassign to investigator")</label>
+                    <select asp-for="InvestigatorId">
+                        <option value="">Choose…</option>
+                        @foreach (var investigator in Model.Investigators.Where(i => i.Id != Model.Case.AssignedInvestigatorId))
+                        {
+                            <option value="@investigator.Id">@investigator.DisplayName</option>
+                        }
+                    </select>
+                </div>
+                <button type="submit">Assign</button>
+            </form>
+        }
+
+        @if (Model.CanWork)
+        {
+            @if (Model.Case.Status == CaseStatus.Assigned)
+            {
+                <form method="post" asp-page-handler="StartReview" class="inline">
+                    <input type="hidden" asp-for="Version" />
+                    <button type="submit">Start review</button>
+                </form>
+            }
+            @if (Model.Case.Status == CaseStatus.InReview)
+            {
+                <form method="post" asp-page-handler="RequestResponse" class="inline">
+                    <input type="hidden" asp-for="Version" />
+                    <button type="submit">Request a response</button>
+                </form>
+                <form method="post" asp-page-handler="ProposeClosure" class="form">
+                    <input type="hidden" asp-for="Version" />
+                    <div class="field">
+                        <label asp-for="Disposition">Propose closure with disposition</label>
+                        <select asp-for="Disposition" asp-items="Html.GetEnumSelectList<CaseDisposition>()"><option value="">Choose…</option></select>
+                    </div>
+                    <button type="submit">Propose closure</button>
+                </form>
+            }
+            @if (Model.Case.Status == CaseStatus.AwaitingResponse)
+            {
+                <form method="post" asp-page-handler="RecordResponse" class="inline">
+                    <input type="hidden" asp-for="Version" />
+                    <button type="submit">Record that a response was received</button>
+                </form>
+            }
+        }
+
+        @if (Model.CanDecideClosure)
+        {
+            <p>A supervisor who did not investigate this case must approve its closure.</p>
+            <form method="post" asp-page-handler="ApproveClosure" class="inline">
+                <input type="hidden" asp-for="Version" />
+                <button type="submit">Approve closure</button>
+            </form>
+            <form method="post" asp-page-handler="Return" class="inline">
+                <input type="hidden" asp-for="Version" />
+                <button type="submit" class="secondary">Return for more work</button>
+            </form>
+        }
+    </section>
+}
+
+<partial name="_ComplaintDetails" model="Model.Case.Complaint" />
+
+@if (Model.CanReadNotes)
+{
+    <section aria-labelledby="notes">
+        <h2 id="notes">Notes <partial name="_Classification" model="Classifications.CaseNotes" /></h2>
+        @if (Model.Case.Notes.Count == 0)
+        {
+            <p>No notes yet.</p>
+        }
+        @foreach (var note in Model.Case.Notes.OrderBy(n => n.WrittenAtUtc))
+        {
+            <article class="note">
+                <p class="note-meta">@Model.Name(note.AuthorId), @note.WrittenAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm") UTC</p>
+                <p class="narrative">@note.Text</p>
+            </article>
+        }
+        @if (Model.CanAddNote)
+        {
+            <form method="post" asp-page-handler="AddNote" class="form">
+                <input type="hidden" asp-for="Version" />
+                <div class="field">
+                    <label asp-for="NoteText">Add a note</label>
+                    <textarea asp-for="NoteText" rows="4"></textarea>
+                </div>
+                <button type="submit">Add note</button>
+            </form>
+        }
+    </section>
+}
+
+<section aria-labelledby="history">
+    <h2 id="history">History <partial name="_Classification" model="Classifications.CaseHistory" /></h2>
+    <table>
+        <thead><tr><th scope="col">When (UTC)</th><th scope="col">Who</th><th scope="col">What</th></tr></thead>
+        <tbody>
+            @foreach (var entry in Model.Case.Events.OrderBy(e => e.OccurredAtUtc).ThenBy(e => e.Id))
+            {
+                <tr>
+                    <td>@entry.OccurredAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>@Model.Name(entry.ActorId)</td>
+                    <td>@entry.Summary</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</section>

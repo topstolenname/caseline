@@ -1,0 +1,35 @@
+@page
+@model Caseline.Web.Pages.Cases.IndexModel
+@using Caseline.Domain.Classification
+@{
+    ViewData["Title"] = "Cases";
+}
+
+<h1>Cases</h1>
+
+@if (Model.Visible.Count == 0)
+{
+    <p>There are no cases for you to see.</p>
+}
+else
+{
+    <table>
+        <caption>Open cases first, newest first. <partial name="_Classification" model="Classifications.CaseDetails" /></caption>
+        <thead>
+            <tr><th scope="col">Reference</th><th scope="col">Status</th><th scope="col">Category</th><th scope="col">Unit</th><th scope="col">Investigator</th><th scope="col">Opened (UTC)</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Model.Visible)
+            {
+                <tr>
+                    <td><a asp-page="Details" asp-route-id="@row.Id">@row.ReferenceNumber</a></td>
+                    <td>@row.Status</td>
+                    <td>@row.Category</td>
+                    <td>@(row.Unit?.ToString() ?? "Not routed")</td>
+                    <td>@(row.AssignedInvestigatorId is { } id ? Model.Names.GetValueOrDefault(id, "Unknown") : "Not assigned")</td>
+                    <td>@row.CreatedAtUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

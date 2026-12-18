@@ -1,6 +1,8 @@
+using System.Threading.RateLimiting;
 using Caseline.Domain.Accounts;
 using Caseline.Web.Accounts;
 using Caseline.Web.Auditing;
+using Caseline.Web.Cases;
 using Caseline.Web.Configuration;
 using Caseline.Web.Data;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -37,6 +39,27 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditContextProvider, HttpAuditContextProvider>();
 builder.Services.AddScoped<AuditLog>();
 builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<CaseWorkflow>();
+builder.Services.AddScoped<StaffDirectory>();
+
+// The public complaint form needs no sign-in, so limit how often one address can submit it.
+var complaintsPerWindow = builder.Configuration.GetValue("PublicForm:SubmissionsPerTenMinutes", 10);
+builder.Services.AddRateLimiter(limits =>
+{
+    limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    limits.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+        HttpMethods.IsPost(http.Request.Method) && http.Request.Path.Equals("/Complaints/File", StringComparison.OrdinalIgnoreCase)
+            ? RateLimitPartition.GetFixedWindowLimiter(
+                "complaint:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = complaintsPerWindow, Window = TimeSpan.FromMinutes(10) })
+            : RateLimitPartition.GetNoLimiter("not-limited"));
+    limits.OnRejected = async (rejected, cancel) =>
+    {
+        rejected.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+        await rejected.HttpContext.Response.WriteAsync(
+            "Too many complaints have been sent from this connection. Please wait a few minutes and try again.", cancel);
+    };
+});
 builder.Services.AddDbContext<CaselineDbContext>(options => options.UseSqlServer(appConnectionString));
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => IdentityConfiguration.Configure(options, security))
@@ -102,7 +125,10 @@ builder.Services.AddAntiforgery(antiforgery =>
 // listed here as public, and the folder rules add role checks on top.
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
-    .AddPolicy("Administrators", p => p.RequireRole(Roles.Administrator));
+    .AddPolicy("Administrators", p => p.RequireRole(Roles.Administrator))
+    // REQ-11: administrators and auditors hold none of these roles, so they never reach complaint or case pages.
+    .AddPolicy("Intake", p => p.RequireRole(Roles.IntakeSpecialist))
+    .AddPolicy("CaseWorkers", p => p.RequireRole(Roles.IntakeSpecialist, Roles.Investigator, Roles.Supervisor));
 
 builder.Services.AddRazorPages(pages =>
 {
@@ -113,14 +139,18 @@ builder.Services.AddRazorPages(pages =>
     pages.Conventions.AllowAnonymousToPage("/Account/Mfa");
     pages.Conventions.AllowAnonymousToPage("/Account/SignOut");
     pages.Conventions.AllowAnonymousToPage("/Account/AccessDenied");
+    pages.Conventions.AllowAnonymousToPage("/Complaints/File");
+    pages.Conventions.AllowAnonymousToPage("/Complaints/Submitted");
     pages.Conventions.AuthorizeFolder("/Admin", "Administrators");
+    pages.Conventions.AuthorizeFolder("/Intake", "Intake");
+    pages.Conventions.AuthorizeFolder("/Cases", "CaseWorkers");
 });
 
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
 {
-    // Users see a generic error page; details go only to the log (REQ-21, built out in M3).
+    // Users see a generic error page; details go only to the log (REQ-21).
     app.UseExceptionHandler("/Error");
     app.UseHsts();
 }
@@ -130,6 +160,7 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

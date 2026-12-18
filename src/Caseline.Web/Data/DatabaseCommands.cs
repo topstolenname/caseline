@@ -108,6 +108,11 @@ public static class DatabaseCommands
             GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::dbo TO [{AppLoginName}];
             GRANT SELECT, INSERT ON SCHEMA::{CaselineDbContext.AuditSchema} TO [{AppLoginName}];
             DENY UPDATE, DELETE, ALTER ON SCHEMA::{CaselineDbContext.AuditSchema} TO [{AppLoginName}];
+            -- Complaints and cases are closed, never deleted; history and notes are never changed (REQ-26).
+            DENY DELETE ON OBJECT::dbo.Complaints TO [{AppLoginName}];
+            DENY DELETE ON OBJECT::dbo.Cases TO [{AppLoginName}];
+            DENY UPDATE, DELETE ON OBJECT::dbo.CaseEvents TO [{AppLoginName}];
+            DENY UPDATE, DELETE ON OBJECT::dbo.CaseNotes TO [{AppLoginName}];
             """);
 
         // The five staff roles. Creating them is audited automatically.
