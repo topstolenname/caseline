@@ -43,12 +43,14 @@ builder.Services.AddScoped<CaseWorkflow>();
 builder.Services.AddScoped<StaffDirectory>();
 
 // The public complaint form needs no sign-in, so limit how often one address can submit it.
+// The check uses the page that routing resolved, not the URL text, so "/complaints/file/" and
+// other spellings that reach the same page count towards the same limit (UseRateLimiter runs after UseRouting).
 var complaintsPerWindow = builder.Configuration.GetValue("PublicForm:SubmissionsPerTenMinutes", 10);
 builder.Services.AddRateLimiter(limits =>
 {
     limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     limits.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
-        HttpMethods.IsPost(http.Request.Method) && http.Request.Path.Equals("/Complaints/File", StringComparison.OrdinalIgnoreCase)
+        HttpMethods.IsPost(http.Request.Method) && http.GetRouteValue("page") as string == "/Complaints/File"
             ? RateLimitPartition.GetFixedWindowLimiter(
                 "complaint:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = complaintsPerWindow, Window = TimeSpan.FromMinutes(10) })

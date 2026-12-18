@@ -95,7 +95,8 @@ public class ComplaintFormTests
 
         await FileComplaintAsync(browser, "First synthetic complaint narrative.");
         await FileComplaintAsync(browser, "Second synthetic complaint narrative.");
-        var (third, text) = await browser.PostFormAsync("/Complaints/File", ValidComplaint("Third synthetic complaint narrative."));
+        // Another spelling of the same address must not get a fresh allowance.
+        var (third, text) = await browser.PostFormAsync("/Complaints/File", ValidComplaint("Third synthetic complaint narrative."), "/complaints/file/");
 
         Assert.That(third.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
         Assert.That(text, Does.Contain("Please wait a few minutes"));
