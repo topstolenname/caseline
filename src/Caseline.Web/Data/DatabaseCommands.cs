@@ -1,5 +1,9 @@
+using Caseline.Domain.Accounts;
 using Caseline.Domain.Auditing;
+using Caseline.Web.Accounts;
+using Caseline.Web.Auditing;
 using Caseline.Web.Configuration;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,7 +14,8 @@ namespace Caseline.Web.Data;
 /// connection string ("ConnectionStrings:Admin"), never with the app's own
 /// login. The web app itself never has the owner's credentials.
 ///
-///   dotnet Caseline.Web.dll setup-database   create or upgrade the schema and the app's login
+///   dotnet Caseline.Web.dll setup-database   create or upgrade the schema, the app's login and the
+///                                            five roles; with Demo:SeedAccounts=true, also demo accounts
 ///   dotnet Caseline.Web.dll prune-audit      delete audit records older than the retention period
 /// </summary>
 public static class DatabaseCommands
@@ -25,7 +30,9 @@ public static class DatabaseCommands
 
     public static async Task<int> RunAsync(string command, IConfiguration configuration, SecuritySettings security)
     {
-        using var loggerFactory = LoggerFactory.Create(b => b.AddConsole());
+        using var loggerFactory = LoggerFactory.Create(b => b
+            .AddConsole()
+            .AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning));
         var logger = loggerFactory.CreateLogger(typeof(DatabaseCommands));
 
         var adminConnection = configuration.GetConnectionString("Admin");
@@ -44,8 +51,22 @@ public static class DatabaseCommands
                 return 1;
             }
 
-            await SetupAsync(adminConnection, appPassword, loggerFactory);
+            await SetupAsync(adminConnection, appPassword, loggerFactory, security);
             logger.LogInformation("Database is up to date and the app login has its permissions.");
+
+            if (string.Equals(configuration["Demo:SeedAccounts"], "true", StringComparison.OrdinalIgnoreCase))
+            {
+                var demoPassword = configuration["Demo:Password"];
+                if (string.IsNullOrWhiteSpace(demoPassword))
+                {
+                    logger.LogError("Demo:SeedAccounts is true but Demo:Password is not set.");
+                    return 1;
+                }
+
+                var created = await SeedDemoAccountsAsync(adminConnection, security, demoPassword, loggerFactory);
+                logger.LogInformation("Created {Count} demo accounts.", created);
+            }
+
             return 0;
         }
 
@@ -60,7 +81,8 @@ public static class DatabaseCommands
     /// app may read and add rows, and is explicitly denied UPDATE, DELETE and
     /// ALTER (REQ-17). Safe to run repeatedly.
     /// </summary>
-    public static async Task SetupAsync(string adminConnectionString, string appLoginPassword, ILoggerFactory loggerFactory)
+    public static async Task SetupAsync(
+        string adminConnectionString, string appLoginPassword, ILoggerFactory loggerFactory, SecuritySettings security)
     {
         await using var db = CreateContext(adminConnectionString, loggerFactory);
         await db.Database.MigrateAsync();
@@ -87,6 +109,56 @@ public static class DatabaseCommands
             GRANT SELECT, INSERT ON SCHEMA::{CaselineDbContext.AuditSchema} TO [{AppLoginName}];
             DENY UPDATE, DELETE, ALTER ON SCHEMA::{CaselineDbContext.AuditSchema} TO [{AppLoginName}];
             """);
+
+        // The five staff roles. Creating them is audited automatically.
+        await using var services = BuildAccountServices(adminConnectionString, loggerFactory, security);
+        using var scope = services.CreateScope();
+        var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        foreach (var role in Roles.All)
+        {
+            if (!await roleManager.RoleExistsAsync(role))
+            {
+                var result = await roleManager.CreateAsync(new IdentityRole(role));
+                if (!result.Succeeded)
+                {
+                    throw new InvalidOperationException($"Could not create role {role}.");
+                }
+            }
+        }
+    }
+
+    /// <summary>Creates the synthetic demo accounts if no accounts exist yet.</summary>
+    public static async Task<int> SeedDemoAccountsAsync(
+        string adminConnectionString, SecuritySettings security, string password, ILoggerFactory loggerFactory)
+    {
+        await using var services = BuildAccountServices(adminConnectionString, loggerFactory, security);
+        using var scope = services.CreateScope();
+        return await DemoAccounts.SeedAsync(
+            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
+            scope.ServiceProvider.GetRequiredService<AccountService>(),
+            password);
+    }
+
+    /// <summary>
+    /// The account-management services (Identity's user and role managers)
+    /// without the web server, so the command line can create roles and accounts
+    /// with the same rules and the same automatic auditing as the web app.
+    /// </summary>
+    private static ServiceProvider BuildAccountServices(
+        string connectionString, ILoggerFactory loggerFactory, SecuritySettings security)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(loggerFactory);
+        services.AddLogging();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IAuditContextProvider>(new FixedAuditContextProvider(
+            new AuditContext(AuditContext.SystemActor, SetupCommand, Environment.MachineName)));
+        services.AddDbContext<CaselineDbContext>(o => o.UseSqlServer(connectionString));
+        services.AddIdentityCore<ApplicationUser>(o => IdentityConfiguration.Configure(o, security))
+            .AddRoles<IdentityRole>()
+            .AddEntityFrameworkStores<CaselineDbContext>();
+        services.AddScoped<AccountService>();
+        return services.BuildServiceProvider();
     }
 
     /// <summary>
@@ -129,6 +201,8 @@ public static class DatabaseCommands
     private static CaselineDbContext CreateContext(string connectionString, ILoggerFactory loggerFactory)
     {
         var options = new DbContextOptionsBuilder<CaselineDbContext>().UseSqlServer(connectionString).Options;
-        return new CaselineDbContext(options, loggerFactory.CreateLogger<CaselineDbContext>());
+        return new CaselineDbContext(options, loggerFactory.CreateLogger<CaselineDbContext>(),
+            new FixedAuditContextProvider(new AuditContext(AuditContext.SystemActor, "database-command", Environment.MachineName)),
+            TimeProvider.System);
     }
 }

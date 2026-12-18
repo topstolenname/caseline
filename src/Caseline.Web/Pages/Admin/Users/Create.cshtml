@@ -1,0 +1,52 @@
+@page
+@model Caseline.Web.Pages.Admin.Users.CreateModel
+@{
+    ViewData["Title"] = "Create a staff account";
+}
+
+<h1>Create a staff account</h1>
+
+@if (Model.CreatedUserName is not null)
+{
+    <div class="notice" role="status">
+        <p>Account <strong>@Model.CreatedUserName</strong> created.</p>
+        <p>
+            Temporary password: <code>@Model.TemporaryPassword</code><br />
+            Give it to the account holder in person. It is shown only once. They will set up
+            their authenticator app the first time they sign in.
+        </p>
+    </div>
+    <p><a asp-page="Index">Back to staff accounts</a></p>
+}
+else
+{
+    <div asp-validation-summary="ModelOnly" class="error-summary" role="alert"></div>
+    <form method="post" class="form" novalidate>
+        <div class="field">
+            <label asp-for="Input.UserName">User name</label>
+            <p class="hint">3 to 32 characters: lowercase letters, digits, dots and hyphens.</p>
+            <input asp-for="Input.UserName" autocomplete="off" />
+            <span asp-validation-for="Input.UserName" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Input.DisplayName">Full name of the one person who will use this account</label>
+            <input asp-for="Input.DisplayName" autocomplete="off" />
+            <span asp-validation-for="Input.DisplayName" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Input.UserType">User type</label>
+            <select asp-for="Input.UserType" asp-items="Html.GetEnumSelectList<Caseline.Domain.Accounts.UserType>()">
+                <option value="">Choose…</option>
+            </select>
+            <span asp-validation-for="Input.UserType" class="field-error"></span>
+        </div>
+        <div class="field">
+            <label asp-for="Input.Role">Role</label>
+            <select asp-for="Input.Role" asp-items="Model.RoleOptions">
+                <option value="">Choose…</option>
+            </select>
+            <span asp-validation-for="Input.Role" class="field-error"></span>
+        </div>
+        <button type="submit">Create account</button>
+    </form>
+}

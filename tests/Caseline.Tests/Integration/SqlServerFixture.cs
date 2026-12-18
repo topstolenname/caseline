@@ -1,3 +1,6 @@
+using Caseline.Domain.Auditing;
+using Caseline.Web.Auditing;
+using Caseline.Web.Configuration;
 using Caseline.Web.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +23,16 @@ public class SqlServerFixture
     /// <summary>The database owner's connection (what setup-database and prune-audit use).</summary>
     public static string AdminConnectionString { get; private set; } = "";
 
+    /// <summary>The shipped security settings, for code that needs them directly.</summary>
+    public static readonly SecuritySettings Settings = new()
+    {
+        LockoutThreshold = 3,
+        LockoutMinutes = 120,
+        RequireMfa = true,
+        IdleTimeoutMinutes = 15,
+        AuditRetentionDays = 365,
+    };
+
     /// <summary>The restricted login the web app uses.</summary>
     public static string AppConnectionString { get; private set; } = "";
 
@@ -35,7 +48,7 @@ public class SqlServerFixture
         }.ConnectionString;
 
         var appPassword = "App-" + Guid.NewGuid().ToString("N") + "!";
-        await DatabaseCommands.SetupAsync(AdminConnectionString, appPassword, NullLoggerFactory.Instance);
+        await DatabaseCommands.SetupAsync(AdminConnectionString, appPassword, NullLoggerFactory.Instance, Settings);
 
         AppConnectionString = new SqlConnectionStringBuilder(AdminConnectionString)
         {
@@ -70,5 +83,7 @@ public class SqlServerFixture
 
     private static CaselineDbContext CreateContext(string connectionString, ILogger<CaselineDbContext>? logger = null) =>
         new(new DbContextOptionsBuilder<CaselineDbContext>().UseSqlServer(connectionString).Options,
-            logger ?? NullLogger<CaselineDbContext>.Instance);
+            logger ?? NullLogger<CaselineDbContext>.Instance,
+            new FixedAuditContextProvider(new AuditContext("test-runner", "/tests", "192.0.2.1")),
+            TimeProvider.System);
 }

@@ -1,0 +1,41 @@
+@page
+@model MfaModel
+@{
+    ViewData["Title"] = Model.Enrolling ? "Set up your authenticator app" : "Enter your authentication code";
+}
+
+<h1>@ViewData["Title"]</h1>
+
+@if (Model.Enrolling)
+{
+    <p>
+        Your account needs an authenticator app before you can sign in. Add an account
+        to an authenticator app (for example Microsoft Authenticator or Google Authenticator)
+        using this setup key, then enter the 6-digit code it shows.
+    </p>
+    <p><strong>Setup key:</strong> <code class="setup-key">@Model.FormattedKey</code></p>
+    <details>
+        <summary>Setup link, for apps that accept one</summary>
+        <code class="setup-uri">@Model.SetupUri</code>
+    </details>
+}
+else
+{
+    <p>Open your authenticator app and enter the 6-digit code for this account.</p>
+}
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="error-summary" role="alert">
+        <p>@Model.ErrorMessage</p>
+    </div>
+}
+
+<form method="post" class="form" novalidate>
+    <div class="field">
+        <label asp-for="Input.Code">Authentication code</label>
+        <input asp-for="Input.Code" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+        <span asp-validation-for="Input.Code" class="field-error"></span>
+    </div>
+    <button type="submit">Verify and sign in</button>
+</form>

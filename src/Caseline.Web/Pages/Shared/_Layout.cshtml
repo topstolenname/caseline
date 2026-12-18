@@ -17,6 +17,23 @@
             <nav aria-label="Main">
                 <ul>
                     <li><a asp-page="/Index">Home</a></li>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <li><a asp-page="/Staff/Index">Staff home</a></li>
+                        @if (User.IsInRole(Caseline.Domain.Accounts.Roles.Administrator))
+                        {
+                            <li><a asp-page="/Admin/Users/Index">Staff accounts</a></li>
+                        }
+                        <li>
+                            <form method="post" asp-page="/Account/SignOut" class="inline">
+                                <button type="submit" class="link-button">Sign out</button>
+                            </form>
+                        </li>
+                    }
+                    else
+                    {
+                        <li><a asp-page="/Account/SignIn">Staff sign-in</a></li>
+                    }
                     <li><a asp-page="/Privacy">Privacy and security</a></li>
                 </ul>
             </nav>

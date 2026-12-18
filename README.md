@@ -11,7 +11,7 @@ standard it addresses and the test that proves it.
 
 ## Status
 
-Under active development. **Milestones M0 (skeleton) and M1 (audit backbone) are complete.** The matrix
+Under active development. **Milestones M0 (skeleton), M1 (audit backbone) and M2 (staff sign-in) are complete.** The matrix
 shows what is built and what is still planned; nothing is marked as
 implemented before its test passes.
 
@@ -24,7 +24,17 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Then open http://localhost:8080.
+Then open https://localhost:8443. The certificate is self-signed for local use,
+so your browser will warn you once. Plain HTTP on port 8080 redirects to HTTPS.
+
+**Demo accounts.** Setup creates six synthetic staff accounts: `intake.demo`,
+`investigator.demo`, `investigator2.demo`, `supervisor.demo`, `admin.demo` and
+`auditor.demo`. They all use the password set as `CASELINE_DEMO_PASSWORD` in
+`.env`. Every account needs multi-factor authentication. At first sign-in you
+add the account to an authenticator app (such as Microsoft Authenticator or
+Google Authenticator) using the setup key shown, then enter its 6-digit code.
+
+To start again from an empty database: `docker compose down -v`.
 
 To run the tests you need the .NET 10 SDK, and Docker running, because the
 integration tests start their own SQL Server: `dotnet test`.

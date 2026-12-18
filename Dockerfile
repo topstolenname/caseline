@@ -13,6 +13,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app ./
 USER $APP_UID
-ENV ASPNETCORE_URLS=http://+:8080
-EXPOSE 8080
+# HTTP (redirects only) and HTTPS ports; compose supplies the certificate.
+ENV ASPNETCORE_HTTP_PORTS=8080
+ENV ASPNETCORE_HTTPS_PORTS=8443
+EXPOSE 8080 8443
 ENTRYPOINT ["dotnet", "Caseline.Web.dll"]
