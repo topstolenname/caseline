@@ -56,9 +56,11 @@ public class SignInModel(
         var user = await userManager.FindByNameAsync(Input.UserName);
         if (user is null)
         {
-            // Record what was typed only if it looks like a user name. A password typed into
-            // the wrong box usually contains symbols, so it is not recorded (REQ-37, D-017).
-            var typed = LooksLikeUserName(Input.UserName) ? Input.UserName : "(not a valid user name)";
+            // Record what was typed only if it has the exact user name format, which no valid
+            // password can have, so a password typed into the wrong box is never recorded (REQ-37, D-017).
+            var typed = Regex.IsMatch(Input.UserName, ApplicationUser.UserNamePattern)
+                ? Input.UserName
+                : "(not a valid user name)";
             await audit.WriteAsync("SignIn.Failed", AuditOutcome.Failure, "UserName", typed, "Unknown user name.");
             return Failed();
         }
@@ -95,9 +97,6 @@ public class SignInModel(
         await audit.WriteAsync("SignIn.Failed", AuditOutcome.Failure, "User", user.Id, "Wrong password.");
         return Failed();
     }
-
-    private static bool LooksLikeUserName(string value) =>
-        Regex.IsMatch(value, @"^[A-Za-z0-9.\-]{1,32}$");
 
     private PageResult Failed()
     {

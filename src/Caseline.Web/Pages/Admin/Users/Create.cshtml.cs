@@ -30,7 +30,7 @@ public class CreateModel(AccountService accounts, UserManager<ApplicationUser> u
     public class InputModel
     {
         [Required(ErrorMessage = "Enter a user name.")]
-        [RegularExpression(@"^[a-z0-9][a-z0-9.\-]{2,31}$",
+        [RegularExpression(ApplicationUser.UserNamePattern,
             ErrorMessage = "Use 3 to 32 lowercase letters, digits, dots or hyphens, starting with a letter or digit.")]
         public string UserName { get; set; } = "";
 

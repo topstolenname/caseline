@@ -251,11 +251,12 @@ explain. A real agency might add self-service for non-privileged users.
 would put secrets into a log that many people can read.
 **Unknown user names:** a failed sign-in for an unknown user name records the
 typed name, because auditors need it to spot password-guessing. It is recorded
-only if it looks like a user name (letters, digits, dots and hyphens, up to 32
-characters). Otherwise it is recorded as "(not a valid user name)", so a
-password typed into the user name box by mistake is not recorded if it contains
-a symbol. **Known limitation:** a password made only of letters and digits would
-still be recorded. A stricter option would be to record a keyed hash instead.
+only if it exactly matches the user name format (`ApplicationUser.UserNamePattern`:
+lowercase letters, digits, dots and hyphens). Otherwise it is recorded as
+"(not a valid user name)". Every valid password must contain an uppercase letter
+(D-018), so no valid password can match the format, and a password typed into
+the user name box by mistake is never recorded. If the password rules ever stop
+requiring an uppercase letter, this must be revisited. A test checks the link.
 **Rejected:** recording before and after values, which would leak secrets.
 Writing account audit records by hand at each call site, which would miss the
 changes Identity makes internally, such as failed-attempt counters.

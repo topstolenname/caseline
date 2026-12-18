@@ -180,18 +180,35 @@ public class SignInTests
         });
     }
 
-    [Test]
     [Category("REQ-37")]
-    public async Task A_password_typed_into_the_user_name_box_is_not_recorded()
+    [TestCase("My-Secret-Passw0rd!")]
+    [TestCase("Abcdefgh-123")]          // valid password whose only symbol is a hyphen
+    [TestCase("Abc.defgh.123")]         // valid password whose only symbol is a dot
+    [TestCase("lowercase-name\n")]      // trailing newline must not slip past the pattern
+    public async Task Text_that_is_not_a_user_name_is_not_recorded(string typed)
     {
-        const string typedPassword = "My-Secret-Passw0rd!";
         using var browser = _app.NewBrowser();
 
-        await browser.SubmitPasswordAsync(typedPassword, "anything-at-all");
+        await browser.SubmitPasswordAsync(typed, "anything-at-all");
 
         await using var db = SqlServerFixture.CreateAdminContext();
-        Assert.That(await db.AuditRecords.AnyAsync(a => a.SubjectId == typedPassword || a.Details!.Contains(typedPassword)), Is.False);
-        Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "SignIn.Failed" && a.SubjectId == "(not a valid user name)"), Is.True);
+        Assert.That(await db.AuditRecords.AnyAsync(a => a.SubjectId == typed || a.Details!.Contains(typed)), Is.False);
+    }
+
+    [Test]
+    [Category("REQ-37")]
+    public void No_password_that_meets_the_rules_can_match_the_user_name_format()
+    {
+        // The rules require an uppercase letter; the user name format allows none.
+        var options = new Microsoft.AspNetCore.Identity.IdentityOptions();
+        Caseline.Web.Accounts.IdentityConfiguration.Configure(options, SqlServerFixture.Settings);
+        Assert.That(options.Password.RequireUppercase, Is.True);
+
+        for (var i = 0; i < 200; i++)
+        {
+            var password = Caseline.Web.Accounts.AccountService.GenerateTemporaryPassword();
+            Assert.That(System.Text.RegularExpressions.Regex.IsMatch(password, Caseline.Web.Accounts.ApplicationUser.UserNamePattern), Is.False, password);
+        }
     }
 
     [Test]

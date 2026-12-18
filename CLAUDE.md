@@ -46,5 +46,5 @@ docs/                 requirements, matrix, decisions, guides, evidence, referen
 ```bash
 dotnet build
 dotnet test
-cp .env.example .env && docker compose up --build   # app on http://localhost:8080
+cp .env.example .env && docker compose up --build   # app on https://localhost:8443 (local only)
 ```
