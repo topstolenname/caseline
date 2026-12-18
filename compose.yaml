@@ -1,4 +1,5 @@
-# Local stack: SQL Server, a one-off database setup step, and the Caseline web app.
+# Local stack: SQL Server, two one-off setup steps (database, TLS certificate),
+# and the Caseline web app on https://localhost:8443.
 # Start with:  cp .env.example .env   then   docker compose up --build
 services:
   db:
@@ -28,6 +29,19 @@ services:
     environment:
       ConnectionStrings__Admin: "Server=db;Database=Caseline;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
       Database__AppLoginPassword: ${CASELINE_APP_DB_PASSWORD:?Set CASELINE_APP_DB_PASSWORD in .env (copy .env.example)}
+      # Synthetic demo accounts (REQ-34). Remove these two lines for an empty system.
+      Demo__SeedAccounts: "true"
+      Demo__Password: ${CASELINE_DEMO_PASSWORD:?Set CASELINE_DEMO_PASSWORD in .env (copy .env.example)}
+
+  # Creates a self-signed TLS certificate once, for local use only (D-020).
+  certs:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    entrypoint: ["/bin/sh", "-c"]
+    command: ['test -f /https/caseline.pfx || (dotnet dev-certs https -ep /https/caseline.pfx -p "$$CERT_PASSWORD" && chmod 644 /https/caseline.pfx)']
+    environment:
+      CERT_PASSWORD: ${CASELINE_CERT_PASSWORD:?Set CASELINE_CERT_PASSWORD in .env (copy .env.example)}
+    volumes:
+      - caseline-certs:/https
 
   # The web app only ever gets the restricted login, never the owner's.
   web:
@@ -35,11 +49,19 @@ services:
     depends_on:
       db-setup:
         condition: service_completed_successfully
+      certs:
+        condition: service_completed_successfully
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__App: "Server=db;Database=Caseline;User Id=caseline_app;Password=${CASELINE_APP_DB_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /https/caseline.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${CASELINE_CERT_PASSWORD}
+    volumes:
+      - caseline-certs:/https:ro
     ports:
-      - "8080:8080"
+      - "8080:8080"   # HTTP: redirects to HTTPS only
+      - "8443:8443"   # HTTPS
 
 volumes:
   caseline-db:
+  caseline-certs:

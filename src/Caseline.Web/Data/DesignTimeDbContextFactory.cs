@@ -1,3 +1,5 @@
+using Caseline.Domain.Auditing;
+using Caseline.Web.Auditing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -15,6 +17,8 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Cas
         var options = new DbContextOptionsBuilder<CaselineDbContext>()
             .UseSqlServer("Server=design-time-only;Database=Caseline")
             .Options;
-        return new CaselineDbContext(options, NullLogger<CaselineDbContext>.Instance);
+        return new CaselineDbContext(options, NullLogger<CaselineDbContext>.Instance,
+            new FixedAuditContextProvider(new AuditContext(AuditContext.SystemActor, "design-time", "local")),
+            TimeProvider.System);
     }
 }

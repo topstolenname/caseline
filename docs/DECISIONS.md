@@ -216,3 +216,118 @@ self-signed, so the client cannot validate it. This is acceptable only on a
 local Docker network. A real deployment would install a certificate from a
 trusted authority and remove `TrustServerCertificate`. This setting is recorded
 against REQ-22 when that row is completed in M2.
+
+## D-016: Nobody can unlock their own account
+
+**Date:** 2026-12-17
+**Decision:** A locked account stays locked for 120 minutes or until an
+administrator unlocks it. There is no self-service unlock or password reset for
+any account, and an administrator cannot unlock or change their own account.
+**Why:** ENT-201 AC-7 item 2 *permits* non-privileged users to unlock their own
+accounts "if productivity is hindered", and item 3 prohibits it for privileged
+accounts. Leaving self-service out for everyone is the more restrictive option,
+removes a whole feature (and its attack surface), and keeps the rule easy to
+explain. A real agency might add self-service for non-privileged users.
+**Rejected:** self-service unlock for non-privileged users.
+
+## D-017: How account events and sign-in events are audited
+
+**Date:** 2026-12-17
+**Decision:**
+- **Account changes** (user created or modified, role added, MFA key set, and so
+  on) are audited **automatically** by `CaselineDbContext`. ASP.NET Core Identity
+  saves these changes internally, so the database context is the one place that
+  sees them all. Each record names the fields that changed, never their values,
+  so password hashes, security stamps and MFA keys never reach the audit log
+  (REQ-37). The record is saved in the same transaction as the change (REQ-35).
+- **Sign-in events** (password accepted, failed, locked out, MFA failed,
+  succeeded, signed out) and **administrator actions** (account created,
+  unlocked, disabled, enabled, or refused because it was the administrator's
+  own account) are audited **explicitly** by the page that handles them.
+- Case changes (M3) must still add their own audit record. The automatic
+  account records cannot stand in for one.
+
+**Why:** Field names are enough for an auditor to see what changed. Values
+would put secrets into a log that many people can read.
+**Known limitation:** a failed sign-in for an unknown user name records the
+typed name (length-bounded), because auditors need it to spot password-guessing.
+If someone types their password into the user name box by mistake, it will
+appear in that record. Real systems accept the same trade-off. A stricter
+option would be to record a hash of the typed name instead.
+**Rejected:** recording before and after values, which would leak secrets.
+Writing account audit records by hand at each call site, which would miss the
+changes Identity makes internally, such as failed-attempt counters.
+
+## D-018: Password rules are this project's choice until COT-156 is reviewed
+
+**Date:** 2026-12-17
+**Decision:** Passwords must be at least 12 characters and include an uppercase
+letter, a lowercase letter, a digit and a symbol. New accounts get a random
+16-character temporary password, shown once to the administrator.
+**Why:** ENT-201 IA-5 and IA-5(1) defer to COT-156 *Password Management
+Process*, which this project has not reviewed. **These values are this
+project's own and are not attributed to COT.** The password rows in the matrix
+are "Partial: COT-156 not reviewed".
+**Not implemented:** forcing a change of the temporary password at first
+sign-in, password expiry, and password history. COT-156 may require some of
+these.
+
+## D-019: MFA is set up at first sign-in, with no QR code
+
+**Date:** 2026-12-17
+**Decision:** Every account is created with MFA switched on and an authenticator
+key already generated. At first sign-in, after the password, the user sees the
+key as text (and an `otpauth://` link) and confirms it with a code from their
+authenticator app. After that, every sign-in needs a code. "Remember this
+browser" is not offered.
+**Why:** Identity only asks for a second factor once a key exists, so creating
+the key with the account means no account can ever sign in on a password alone.
+As a further safeguard, if Identity ever reports a password-only sign-in
+success, the page signs the user out and refuses (REQ-02).
+**Known limitation:** anyone holding the temporary password before the real
+owner signs in could enrol their own authenticator. The mitigation is
+procedural: the temporary password is handed over in person.
+**Not claimed:** IA-2(8) (replay-resistant authentication). ASP.NET Core
+Identity accepts the same code more than once within its time window.
+**Rejected:** a QR code library, which is another package not listed in KITS.
+
+## D-020: TLS in the local stack
+
+**Date:** 2026-12-17
+**Decision:** Kestrel accepts only TLS 1.2 and 1.3 (`TlsPolicy`). Plain HTTP
+gets a redirect to HTTPS, and HTTPS responses carry HSTS with a one-year
+max-age. In compose, a one-off `certs` step creates a self-signed certificate
+with `dotnet dev-certs`, and the app serves `https://localhost:8443`.
+**Why:** This implements REQ-22 in code that a reviewer can test. Evidence:
+`docs/evidence/tls-check-2026-12-18.txt` shows TLS 1.0 and 1.1 refused by the
+server, and 1.2 and 1.3 accepted.
+**Not applicable in a demo:** KITS 5515 also calls for a server certificate
+"available from Entrust". A local demo uses a self-signed certificate, so
+browsers will warn. A real deployment would install a CA-issued certificate.
+
+## D-021: Deny by default; accounts are disabled, never deleted
+
+**Date:** 2026-12-17
+**Decision:**
+- Every page needs a signed-in user unless `Program.cs` lists it as public. The
+  `/Admin` folder also needs the Administrator role. A user who is signed in
+  but in the wrong role gets "Access denied". The check runs on the server for
+  GET and POST alike.
+- Each account has exactly one role.
+- Accounts are disabled, not deleted, so the audit trail always resolves to a
+  person. Disabling an account also changes its security stamp, so its open
+  sessions end within a minute.
+
+**Why:** A forgotten page fails safe (REQ-09).
+**Rejected:** deleting accounts. Multiple roles per account, which would make
+separation of duties (REQ-10, REQ-11) harder to reason about.
+
+## D-022: Sessions and the "last used" time
+
+**Date:** 2026-12-17
+**Decision:** The session cookie expires 15 minutes after the last request
+(sliding expiry) and is a browser-session cookie, so it is never stored on
+disk. The idle limit comes from `Security:IdleTimeoutMinutes`. After sign-in,
+the staff home page shows when the previous session started, in UTC (REQ-07).
+**Why:** Sliding expiry gives exactly "15 minutes of inactivity". UTC avoids
+time-zone ambiguity in a demo. A real system would show local time.

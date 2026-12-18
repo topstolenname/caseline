@@ -1,5 +1,11 @@
+using Caseline.Domain.Accounts;
+using Caseline.Web.Accounts;
+using Caseline.Web.Auditing;
 using Caseline.Web.Configuration;
 using Caseline.Web.Data;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,10 +27,82 @@ if (string.IsNullOrWhiteSpace(appConnectionString))
     throw new InvalidOperationException("ConnectionStrings:App is not set, so the app will not start.");
 }
 
+// REQ-22: HTTPS endpoints accept TLS 1.2 and 1.3 only.
+builder.WebHost.ConfigureKestrel(kestrel =>
+    kestrel.ConfigureHttpsDefaults(https => https.SslProtocols = TlsPolicy.AllowedProtocols));
+
 builder.Services.AddSingleton(security);
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAuditContextProvider, HttpAuditContextProvider>();
+builder.Services.AddScoped<AuditLog>();
+builder.Services.AddScoped<AccountService>();
 builder.Services.AddDbContext<CaselineDbContext>(options => options.UseSqlServer(appConnectionString));
-builder.Services.AddRazorPages();
+
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => IdentityConfiguration.Configure(options, security))
+    .AddEntityFrameworkStores<CaselineDbContext>()
+    .AddSignInManager<CaselineSignInManager>()
+    .AddDefaultTokenProviders();
+
+// Sessions (REQ-06, REQ-23): end after the configured idle time (sliding), never
+// persist beyond the browser session, and use Secure, HttpOnly, SameSite=Strict cookies.
+builder.Services.ConfigureApplicationCookie(cookie =>
+{
+    cookie.Cookie.Name = "Caseline.Session";
+    cookie.Cookie.HttpOnly = true;
+    cookie.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    cookie.Cookie.SameSite = SameSiteMode.Strict;
+    cookie.ExpireTimeSpan = TimeSpan.FromMinutes(security.IdleTimeoutMinutes);
+    cookie.SlidingExpiration = true;
+    cookie.LoginPath = "/Account/SignIn";
+    cookie.LogoutPath = "/Account/SignOut";
+    cookie.AccessDeniedPath = "/Account/AccessDenied";
+});
+
+// The short-lived cookie that carries a user between the password step and the MFA step.
+builder.Services.Configure<CookieAuthenticationOptions>(IdentityConstants.TwoFactorUserIdScheme, cookie =>
+{
+    cookie.Cookie.Name = "Caseline.MfaPending";
+    cookie.Cookie.HttpOnly = true;
+    cookie.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    cookie.Cookie.SameSite = SameSiteMode.Strict;
+    cookie.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+});
+
+// Session timing uses the app's clock, so tests can move time forward.
+foreach (var scheme in new[] { IdentityConstants.ApplicationScheme, IdentityConstants.TwoFactorUserIdScheme })
+{
+    builder.Services.AddOptions<CookieAuthenticationOptions>(scheme)
+        .Configure<TimeProvider>((cookie, clock) => cookie.TimeProvider = clock);
+}
+
+// A disabled account's open sessions end within a minute (its security stamp is changed on disable).
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+
+// REQ-22: browsers that have seen the site once must use HTTPS for a year.
+builder.Services.AddHsts(hsts => hsts.MaxAge = TimeSpan.FromDays(365));
+
+builder.Services.AddAntiforgery(antiforgery =>
+{
+    antiforgery.Cookie.Name = "Caseline.Antiforgery";
+    antiforgery.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    antiforgery.Cookie.SameSite = SameSiteMode.Strict;
+});
+
+// REQ-09: deny by default. Every page needs a signed-in user unless it is
+// listed here as public, and the folder rules add role checks on top.
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+    .AddPolicy("Administrators", p => p.RequireRole(Roles.Administrator));
+
+builder.Services.AddRazorPages(pages =>
+{
+    pages.Conventions.AllowAnonymousToPage("/Index");
+    pages.Conventions.AllowAnonymousToPage("/Privacy");
+    pages.Conventions.AllowAnonymousToPage("/Error");
+    pages.Conventions.AllowAnonymousToFolder("/Account");
+    pages.Conventions.AuthorizeFolder("/Admin", "Administrators");
+});
 
 var app = builder.Build();
 
@@ -35,14 +113,15 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-// TLS and HTTP-to-HTTPS redirection are completed in M2 (REQ-22).
+// REQ-22: plain HTTP requests are redirected to HTTPS.
 app.UseHttpsRedirection();
 
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapStaticAssets();
+app.MapStaticAssets().AllowAnonymous();
 app.MapRazorPages()
    .WithStaticAssets();
 

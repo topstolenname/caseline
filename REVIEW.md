@@ -25,6 +25,10 @@ request.
 - [ ] An investigator cannot approve closure of a case they investigated, and
       that is enforced in the domain rule, not only in the UI.
 - [ ] Administrators cannot reach case content or change the audit log.
+- [ ] Any new public page (one that needs no sign-in) is added deliberately to
+      the `AllowAnonymous` list in `Program.cs`, and nothing else is.
+- [ ] No sign-in or account code logs or audits a password, MFA code, setup key
+      or cookie value.
 
 ## Configuration (REQ-36)
 - [ ] No security setting is read from the database or changed from a screen in

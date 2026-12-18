@@ -1,0 +1,68 @@
+@page
+@model Caseline.Web.Pages.Admin.Users.IndexModel
+@{
+    ViewData["Title"] = "Staff accounts";
+}
+
+<h1>Staff accounts</h1>
+<p><a asp-page="Create">Create an account</a></p>
+
+@if (Model.Message is not null)
+{
+    <div class="notice" role="status"><p>@Model.Message</p></div>
+}
+
+<table>
+    <caption>All staff accounts. Accounts are disabled, never deleted.</caption>
+    <thead>
+        <tr>
+            <th scope="col">User name</th>
+            <th scope="col">Name</th>
+            <th scope="col">Type</th>
+            <th scope="col">Role</th>
+            <th scope="col">Status</th>
+            <th scope="col">Last sign-in (UTC)</th>
+            <th scope="col">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var row in Model.Rows)
+        {
+            <tr>
+                <td>@row.UserName</td>
+                <td>@row.DisplayName</td>
+                <td>@row.UserType</td>
+                <td>@row.Role</td>
+                <td>@row.Status</td>
+                <td>@(row.LastSignInAtUtc?.ToString("yyyy-MM-dd HH:mm") ?? "Never")</td>
+                <td>
+                    @if (row.IsSelf)
+                    {
+                        <span>Your own account</span>
+                    }
+                    else
+                    {
+                        @if (row.IsLockedOut)
+                        {
+                            <form method="post" asp-page-handler="Unlock" asp-route-id="@row.Id" class="inline">
+                                <button type="submit">Unlock</button>
+                            </form>
+                        }
+                        @if (row.IsDisabled)
+                        {
+                            <form method="post" asp-page-handler="Enable" asp-route-id="@row.Id" class="inline">
+                                <button type="submit">Enable</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form method="post" asp-page-handler="Disable" asp-route-id="@row.Id" class="inline">
+                                <button type="submit">Disable</button>
+                            </form>
+                        }
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

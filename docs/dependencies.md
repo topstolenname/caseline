@@ -19,6 +19,7 @@ packages, is Phase 2.
 | Package | Version | Licence | KITS | Note |
 |---|---|---|---|---|
 | Microsoft.EntityFrameworkCore.SqlServer | 10.0.16 | MIT | Not listed individually | Data access. D-011 |
+| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.16 | MIT | Part of ASP.NET Core (8200 lists ASP.NET); not listed as a separate package | Stores Identity accounts with EF Core. D-002 |
 | Microsoft.EntityFrameworkCore.Design | 10.0.16 | MIT | Not listed | Design-time only (`PrivateAssets=all`). Used to generate migrations, not used at run time. D-011 |
 
 EF Core brings in transitive packages, including `Microsoft.Data.SqlClient`,
@@ -48,7 +49,7 @@ listed in KITS 8200. A full transitive inventory with licences is a Phase 2 item
 
 | Image | Licence | KITS | Note |
 |---|---|---|---|
-| `mcr.microsoft.com/dotnet/sdk:10.0` | MIT | Part of .NET (8200) | Build stage only |
+| `mcr.microsoft.com/dotnet/sdk:10.0` | MIT | Part of .NET (8200) | Build stage, and the one-off `certs` step that makes the local self-signed certificate (D-020) |
 | `mcr.microsoft.com/dotnet/aspnet:10.0` | MIT | Part of .NET (8200) | Runtime image |
 | `mcr.microsoft.com/mssql/server:2022-latest` | Microsoft SQL Server Developer edition licence (non-production use) | 2400 lists "Microsoft SQL Server Developer" | Runs on Linux. D-004 |
 

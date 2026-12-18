@@ -1,0 +1,20 @@
+@page
+@model Caseline.Web.Pages.Staff.IndexModel
+@{
+    ViewData["Title"] = "Staff home";
+}
+
+<h1>Welcome, @Model.DisplayName</h1>
+<p>Role: @Model.RoleNames</p>
+
+<p class="last-used" data-testid="last-used">
+    @if (Model.PreviousSignInAtUtc is { } previous)
+    {
+        <text>Your account was last used on <strong>@previous.ToString("yyyy-MM-dd HH:mm") UTC</strong>.
+        If that was not you, tell an administrator.</text>
+    }
+    else
+    {
+        <text>This is the first time your account has been used.</text>
+    }
+</p>

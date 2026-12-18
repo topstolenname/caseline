@@ -1,0 +1,30 @@
+@page
+@model SignInModel
+@{
+    ViewData["Title"] = "Staff sign-in";
+}
+
+<h1>Staff sign-in</h1>
+
+<partial name="_StaffSystemNotice" />
+
+@if (Model.ErrorMessage is not null)
+{
+    <div class="error-summary" role="alert">
+        <p>@Model.ErrorMessage</p>
+    </div>
+}
+
+<form method="post" class="form" novalidate>
+    <div class="field">
+        <label asp-for="Input.UserName">User name</label>
+        <input asp-for="Input.UserName" autocomplete="username" autocapitalize="none" spellcheck="false" />
+        <span asp-validation-for="Input.UserName" class="field-error"></span>
+    </div>
+    <div class="field">
+        <label asp-for="Input.Password">Password</label>
+        <input asp-for="Input.Password" type="password" autocomplete="current-password" />
+        <span asp-validation-for="Input.Password" class="field-error"></span>
+    </div>
+    <button type="submit">Accept notice and continue</button>
+</form>

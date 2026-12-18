@@ -11,14 +11,7 @@ namespace Caseline.Tests.Integration;
 [Category("REQ-38")]
 public class AuditRetentionTests
 {
-    private static readonly SecuritySettings Settings = new()
-    {
-        LockoutThreshold = 3,
-        LockoutMinutes = 120,
-        RequireMfa = true,
-        IdleTimeoutMinutes = 15,
-        AuditRetentionDays = 365,
-    };
+    private static readonly SecuritySettings Settings = SqlServerFixture.Settings;
 
     [Test]
     public void Pruning_refuses_a_retention_period_below_the_minimum_even_when_called_directly()

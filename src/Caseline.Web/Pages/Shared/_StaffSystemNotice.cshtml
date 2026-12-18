@@ -1,0 +1,18 @@
+@* REQ-04 (ENT-201 AC-8, non-public systems). Shown on the sign-in page, above
+   the form, until the user signs in. Item 5 of AC-8 ("a Kentucky state
+   government system") is adapted: this is a fictional agency's demonstration
+   system, and the notice says so. *@
+<section class="system-notice" aria-labelledby="system-notice-heading">
+    <h2 id="system-notice-heading">Notice to users</h2>
+    <p>
+        This is a computer system of the @SiteInfo.AgencyName, a fictional agency.
+        It is a demonstration system, not a government system.
+    </p>
+    <ul>
+        <li>Only authorized users may access this system.</li>
+        <li>By continuing past this notice, you represent that you are authorized to do so.</li>
+        <li>Unauthorized use or abuse of this system is prohibited and may be subject to criminal prosecution.</li>
+        <li>Use of this system may be monitored and logged. Using the system means you consent to that monitoring and logging.</li>
+    </ul>
+    <p>Read the <a asp-page="/Privacy">privacy and security notices</a>.</p>
+</section>
