@@ -52,5 +52,5 @@ integration tests start their own SQL Server: `dotnet test`.
 ## How it was built
 
 The code is written by an AI coding agent (Claude Code). Every pull request
-is reviewed and approved by the human owner against [REVIEW.md](REVIEW.md)
+is reviewed by the human owner against [REVIEW.md](REVIEW.md)
 before it is merged.

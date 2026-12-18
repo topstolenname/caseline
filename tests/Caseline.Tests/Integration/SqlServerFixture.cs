@@ -1,6 +1,7 @@
 using Caseline.Web.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Testcontainers.MsSql;
 
@@ -53,7 +54,8 @@ public class SqlServerFixture
     }
 
     /// <summary>A context that connects the way the web app does.</summary>
-    public static CaselineDbContext CreateAppContext() => CreateContext(AppConnectionString);
+    public static CaselineDbContext CreateAppContext(ILogger<CaselineDbContext>? logger = null) =>
+        CreateContext(AppConnectionString, logger);
 
     public static CaselineDbContext CreateAdminContext() => CreateContext(AdminConnectionString);
 
@@ -66,7 +68,7 @@ public class SqlServerFixture
         await command.ExecuteNonQueryAsync();
     }
 
-    private static CaselineDbContext CreateContext(string connectionString) =>
+    private static CaselineDbContext CreateContext(string connectionString, ILogger<CaselineDbContext>? logger = null) =>
         new(new DbContextOptionsBuilder<CaselineDbContext>().UseSqlServer(connectionString).Options,
-            NullLogger<CaselineDbContext>.Instance);
+            logger ?? NullLogger<CaselineDbContext>.Instance);
 }

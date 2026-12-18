@@ -1,4 +1,6 @@
 using Caseline.Domain.Auditing;
+using Caseline.Web.Data;
+using Microsoft.Extensions.Logging;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -83,6 +85,22 @@ public class AuditProtectionTests
 
         var ex = Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
         Assert.That(ex!.Message, Does.Contain("cannot be changed or deleted"));
+    }
+
+    [Test]
+    [Category("REQ-17")]
+    public async Task A_tampering_attempt_through_the_app_is_logged_at_critical_level()
+    {
+        var id = await AddAuditRecordAsync();
+        var logger = new RecordingLogger<CaselineDbContext>();
+        await using var db = SqlServerFixture.CreateAppContext(logger);
+        var record = await db.AuditRecords.SingleAsync(a => a.Id == id);
+        db.Entry(record).Property(r => r.Details).CurrentValue = "tampered";
+
+        Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+
+        Assert.That(logger.Entries, Has.Some.Matches<(LogLevel Level, string Message)>(
+            e => e.Level == LogLevel.Critical && e.Message.Contains("audit record")));
     }
 
     [Test]

@@ -92,12 +92,20 @@ public static class DatabaseCommands
     /// <summary>
     /// Deletes audit records older than the configured retention period (REQ-38).
     /// The period was validated at startup, so it is never shorter than
-    /// <see cref="SecuritySettings.MinimumAuditRetentionDays"/>. The prune is
+    /// <see cref="SecuritySettings.MinimumAuditRetentionDays"/>, and this method
+    /// checks again in case it is called directly. The prune is
     /// itself audited, in the same transaction as the delete.
     /// </summary>
     public static async Task<int> PruneAuditAsync(
         string adminConnectionString, SecuritySettings security, DateTimeOffset now, ILoggerFactory loggerFactory)
     {
+        // Fail closed even if called with settings that did not come from SecuritySettings.Load.
+        if (security.AuditRetentionDays < SecuritySettings.MinimumAuditRetentionDays)
+        {
+            throw new InvalidOperationException(
+                $"Refusing to prune: retention of {security.AuditRetentionDays} days is below the minimum of {SecuritySettings.MinimumAuditRetentionDays}.");
+        }
+
         var cutoff = now.ToUniversalTime().AddDays(-security.AuditRetentionDays);
 
         await using var db = CreateContext(adminConnectionString, loggerFactory);

@@ -29,11 +29,13 @@ public class AuditRecordTests
         });
     }
 
-    [Test]
+    [TestCase(" ")]
+    [TestCase("\0")]
+    [TestCase("\t\r\n")]
     [Category("REQ-15")]
-    public void A_record_without_an_actor_is_refused()
+    public void A_record_without_an_actor_is_refused(string actorId)
     {
-        var noActor = new AuditContext(" ", "/x", "127.0.0.1");
+        var noActor = new AuditContext(actorId, "/x", "127.0.0.1");
 
         Assert.Throws<ArgumentException>(() =>
             AuditRecord.Create("Case.Assigned", AuditOutcome.Success, noActor, DateTimeOffset.UtcNow));

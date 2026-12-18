@@ -21,6 +21,23 @@ public class AuditRetentionTests
     };
 
     [Test]
+    public void Pruning_refuses_a_retention_period_below_the_minimum_even_when_called_directly()
+    {
+        var weak = new SecuritySettings
+        {
+            LockoutThreshold = 3,
+            LockoutMinutes = 120,
+            RequireMfa = true,
+            IdleTimeoutMinutes = 15,
+            AuditRetentionDays = 30,
+        };
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(() => DatabaseCommands.PruneAuditAsync(
+            SqlServerFixture.AdminConnectionString, weak, DateTimeOffset.UtcNow, NullLoggerFactory.Instance));
+        Assert.That(ex!.Message, Does.Contain("below the minimum"));
+    }
+
+    [Test]
     public async Task Pruning_removes_only_records_older_than_the_retention_period_and_is_itself_audited()
     {
         var now = new DateTimeOffset(2030, 6, 1, 12, 0, 0, TimeSpan.Zero);

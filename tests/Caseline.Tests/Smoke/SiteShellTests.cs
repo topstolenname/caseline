@@ -4,7 +4,7 @@ namespace Caseline.Tests.Smoke;
 
 /// <summary>
 /// Checks that the app starts and that every page carries the demonstration
-/// disclaimer required by the project's ground rules (handoff section 2, rule 3).
+/// disclaimer (see CLAUDE.md rule 4 and D-005).
 /// </summary>
 [TestFixture]
 public class SiteShellTests

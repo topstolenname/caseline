@@ -78,7 +78,10 @@ public sealed class AuditRecord
             throw new ArgumentOutOfRangeException(nameof(outcome));
         }
 
-        if (string.IsNullOrWhiteSpace(context.ActorId))
+        // Bound first, then check: an actor made only of control characters
+        // would otherwise pass the check and be stored as an empty string.
+        var actorId = AuditText.Bound(context.ActorId, ActorIdMaxLength);
+        if (string.IsNullOrEmpty(actorId))
         {
             throw new ArgumentException("Every audit record must name an actor.", nameof(context));
         }
@@ -88,7 +91,7 @@ public sealed class AuditRecord
             EventType = eventType,
             Outcome = outcome,
             OccurredAtUtc = occurredAt.ToUniversalTime(),
-            ActorId = AuditText.Bound(context.ActorId, ActorIdMaxLength)!,
+            ActorId = actorId,
             Location = AuditText.Bound(context.Location, LocationMaxLength) ?? "",
             Source = AuditText.Bound(context.Source, SourceMaxLength) ?? "",
             SubjectType = AuditText.Bound(subjectType, SubjectTypeMaxLength),

@@ -27,7 +27,7 @@ public class CaselineDbContext(DbContextOptions<CaselineDbContext> options, ILog
         modelBuilder.Entity<AuditRecord>(audit =>
         {
             // A separate schema lets the database grant the app INSERT and SELECT
-            // on audit data only (see DatabaseSetup).
+            // on audit data only (see DatabaseCommands.SetupAsync).
             audit.ToTable("AuditRecords", AuditSchema, table =>
                 table.HasCheckConstraint("CK_AuditRecords_OccurredAtUtc_IsUtc", "DATEPART(TZOFFSET, [OccurredAtUtc]) = 0"));
             audit.HasKey(a => a.Id);
@@ -88,6 +88,8 @@ public class CaselineDbContext(DbContextOptions<CaselineDbContext> options, ILog
 
         if (changes.Any(e => e.Entity is AuditRecord && e.State != EntityState.Added))
         {
+            // A tampering attempt through the app. Nobody is alerted (AU-9 item 2); see the matrix.
+            logger.LogCritical("Refused an attempt to change or delete an audit record through the app.");
             throw new InvalidOperationException("Audit records cannot be changed or deleted.");
         }
 

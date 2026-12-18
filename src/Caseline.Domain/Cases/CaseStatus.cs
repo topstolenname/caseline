@@ -1,6 +1,6 @@
 namespace Caseline.Domain.Cases;
 
-/// <summary>The statuses a case moves through (handoff section 5).</summary>
+/// <summary>The statuses a case moves through, from intake to closure.</summary>
 public enum CaseStatus
 {
     New = 1,
