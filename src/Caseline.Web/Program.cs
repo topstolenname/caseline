@@ -46,6 +46,11 @@ builder.Services.AddScoped<StaffDirectory>();
 // The check uses the page that routing resolved, not the URL text, so "/complaints/file/" and
 // other spellings that reach the same page count towards the same limit (UseRateLimiter runs after UseRouting).
 var complaintsPerWindow = builder.Configuration.GetValue("PublicForm:SubmissionsPerTenMinutes", 10);
+if (complaintsPerWindow is < 1 or > 1000)
+{
+    // Fail closed at startup, like the security settings (REQ-36), not at the first complaint.
+    throw new InvalidOperationException("PublicForm:SubmissionsPerTenMinutes must be between 1 and 1000, so the app will not start.");
+}
 builder.Services.AddRateLimiter(limits =>
 {
     limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

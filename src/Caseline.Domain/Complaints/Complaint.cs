@@ -49,13 +49,13 @@ public sealed class Complaint
         ComplaintSubjectType subjectType, string subjectName, string narrative, DateTimeOffset now)
     {
         Require(referenceNumber.Length == ReferenceNumberLength, "Reference number has the wrong length.");
-        Require(!string.IsNullOrWhiteSpace(complainantName) && complainantName.Length <= NameMaxLength, "Name is required.");
+        Require(!string.IsNullOrWhiteSpace(complainantName) && complainantName.Trim().Length <= NameMaxLength, "Name is required.");
         Require(!string.IsNullOrWhiteSpace(contactEmail) || !string.IsNullOrWhiteSpace(contactPhone), "An email address or phone number is required.");
-        Require(contactEmail is null || contactEmail.Length <= EmailMaxLength, "Email address is too long.");
-        Require(contactPhone is null || contactPhone.Length <= PhoneMaxLength, "Phone number is too long.");
+        Require(contactEmail is null || contactEmail.Trim().Length <= EmailMaxLength, "Email address is too long.");
+        Require(contactPhone is null || contactPhone.Trim().Length <= PhoneMaxLength, "Phone number is too long.");
         Require(Enum.IsDefined(subjectType), "Unknown subject type.");
-        Require(!string.IsNullOrWhiteSpace(subjectName) && subjectName.Length <= SubjectNameMaxLength, "Subject name is required.");
-        Require(narrative.Length is >= NarrativeMinLength and <= NarrativeMaxLength, "Narrative length is out of range.");
+        Require(!string.IsNullOrWhiteSpace(subjectName) && subjectName.Trim().Length <= SubjectNameMaxLength, "Subject name is required.");
+        Require(narrative.Trim().Length is >= NarrativeMinLength and <= NarrativeMaxLength, "Narrative length is out of range.");
 
         return new Complaint
         {

@@ -115,20 +115,23 @@ public class DetailsModel(CaseWorkflow workflow, StaffDirectory staff, AuditLog 
             (c, user, now) => c.ReturnForMoreWork(user, now));
 
     public Task<IActionResult> OnPostAddNoteAsync(int id) =>
-        RunAsync(id, "AddNote", CaseAccess.CanAddNote,
-            (c, user, now) => c.AddNote(NoteText ?? "", user, User.IsInRole(Roles.Supervisor), now));
+        RunAsync(id, "AddNote", CaseAccess.CanAddNote, (c, user, now) =>
+        {
+            // REQ-20: control characters or over-long text. Checked here, after the role check,
+            // so a caller who may not add notes is refused (and audited) whatever they send.
+            if (ModelState[nameof(NoteText)]?.Errors.FirstOrDefault() is { } noteError)
+            {
+                throw new CaseRuleException(noteError.ErrorMessage);
+            }
+
+            c.AddNote(NoteText ?? "", user, User.IsInRole(Roles.Supervisor), now);
+        });
 
     private async Task<IActionResult> RunAsync(
         int id, string action, Func<IReadOnlyCollection<string>, string, Case, bool> allowed, Action<Case, string, DateTimeOffset> change)
     {
-        // REQ-20: a note with control characters or over-long text is refused before anything else happens.
-        // (A unit or disposition that is not in the list binds as empty, and the action refuses it.)
-        if (ModelState[nameof(NoteText)]?.Errors.FirstOrDefault() is { } noteError)
-        {
-            Message = noteError.ErrorMessage;
-            return RedirectToPage(new { id });
-        }
-
+        // Input is checked inside each action, after CaseWorkflow's role check (REQ-09 before REQ-20).
+        // A unit or disposition that is not in the list binds as empty, and the action refuses it.
         var result = await workflow.ChangeAsync(User, id, DecodeVersion(), action, allowed, change);
         switch (result.Outcome)
         {

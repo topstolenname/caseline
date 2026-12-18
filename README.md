@@ -44,7 +44,10 @@ the full history, and each section carries its data classification label.
 To start again from an empty database: `docker compose down -v`.
 
 To run the tests you need the .NET 10 SDK, and Docker running, because the
-integration tests start their own SQL Server: `dotnet test`.
+integration tests start their own SQL Server: `dotnet test`. If a run stops at
+once with "Internal CLR error (0x80131506)", run `dotnet build-server shutdown`
+and try again; it has happened occasionally when old build processes were still
+running.
 
 ## What it is
 

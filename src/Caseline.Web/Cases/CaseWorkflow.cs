@@ -59,10 +59,13 @@ public class CaseWorkflow(CaselineDbContext db, AuditLog audit, TimeProvider clo
             db.ChangeTracker.Clear();
             return WorkflowResult.Refused(ex.Message);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateException ex) when (SaveConflicts.IsConflict(ex))
         {
+            // Two people opened a case for the same complaint at once; the database's
+            // one-case-per-complaint index refused the second.
             db.ChangeTracker.Clear();
-            return WorkflowResult.Refused(WorkflowResult.ConflictMessage);
+            logger.LogInformation(ex, "Complaint {ComplaintId} already had a case opened.", complaintId);
+            return WorkflowResult.Refused("A case has already been opened for this complaint.");
         }
     }
 
@@ -109,7 +112,7 @@ public class CaseWorkflow(CaselineDbContext db, AuditLog audit, TimeProvider clo
             await audit.WriteAsync($"Case.{action}", AuditOutcome.Failure, "Case", target.ReferenceNumber, ex.Message);
             return WorkflowResult.Refused(ex.Message);
         }
-        catch (DbUpdateConcurrencyException ex)
+        catch (DbUpdateException ex) when (SaveConflicts.IsConflict(ex))
         {
             db.ChangeTracker.Clear();
             logger.LogInformation(ex, "Case {CaseId} was changed by someone else first.", caseId);

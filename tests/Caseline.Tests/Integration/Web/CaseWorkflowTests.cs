@@ -284,6 +284,65 @@ public class CaseWorkflowTests
     }
 
     [Test]
+    [Category("REQ-09")]
+    public async Task A_caller_who_may_not_add_notes_is_refused_and_audited_even_when_the_note_is_invalid()
+    {
+        var caseId = await AssignedCaseAsync(_investigatorAccount.Id);
+        var reference = (await LoadCaseAsync(caseId)).ReferenceNumber;
+
+        var (response, _) = await ActAsync(_otherInvestigator, caseId, "AddNote",
+            new() { ["NoteText"] = "bad\u001Bnote" }, version: "AAAAAAAAAAA=");
+
+        Assert.That(IsAccessDenied(response), Is.True, "the role check comes before input checks");
+        await using var db = SqlServerFixture.CreateAdminContext();
+        Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "Case.AddNote" && a.SubjectId == reference
+            && a.Outcome == AuditOutcome.Denied && a.ActorId == _otherInvestigatorAccount.Id), Is.True);
+    }
+
+    [Test]
+    [Category("REQ-26")]
+    public async Task A_page_opened_before_a_note_was_added_is_out_of_date()
+    {
+        var caseId = await AssignedCaseAsync(_investigatorAccount.Id);
+        await ActAndReadAsync(_investigator, caseId, "StartReview");
+        var staleVersion = VersionOn((await _investigator.GetAsync($"/Cases/Details/{caseId}")).Html);
+        await ActAndReadAsync(_supervisor, caseId, "AddNote", new() { ["NoteText"] = "Please check the synthetic policy dates first." });
+
+        await ActAsync(_investigator, caseId, "ProposeClosure", new() { ["Disposition"] = "1" }, version: staleVersion);
+        var (_, html) = await _investigator.GetAsync($"/Cases/Details/{caseId}");
+
+        Assert.That(html, Does.Contain("Someone else changed this case"));
+        Assert.That((await LoadCaseAsync(caseId)).Status, Is.EqualTo(CaseStatus.InReview));
+    }
+
+    [Test]
+    [Category("REQ-26")]
+    [Category("REQ-35")]
+    public async Task Two_cases_for_one_complaint_are_refused_by_the_database_without_a_false_audit_failure_alarm()
+    {
+        // Two intake specialists who both loaded the complaint before either opened a case.
+        var complaintId = await ComplaintIdAsync(await FileComplaintAsync(_public, "A synthetic complaint for the double-open test."));
+        var logger = new RecordingLogger<Caseline.Web.Data.CaselineDbContext>();
+        await using var first = SqlServerFixture.CreateAppContext();
+        await using var second = SqlServerFixture.CreateAppContext(logger);
+        var complaintA = await first.Complaints.SingleAsync(c => c.Id == complaintId);
+        var complaintB = await second.Complaints.SingleAsync(c => c.Id == complaintId);
+
+        first.Cases.Add(Case.Open(complaintA, ReferenceNumbers.NewCaseReference(DateTimeOffset.UtcNow), CaseCategory.Other, "intake-a", DateTimeOffset.UtcNow));
+        first.AuditRecords.Add(AuditRecord.Create("Case.Opened", AuditOutcome.Success, TestData.Context, DateTimeOffset.UtcNow));
+        await first.SaveChangesAsync();
+        second.Cases.Add(Case.Open(complaintB, ReferenceNumbers.NewCaseReference(DateTimeOffset.UtcNow), CaseCategory.Other, "intake-b", DateTimeOffset.UtcNow));
+        second.AuditRecords.Add(AuditRecord.Create("Case.Opened", AuditOutcome.Success, TestData.Context, DateTimeOffset.UtcNow));
+
+        var ex = Assert.ThrowsAsync<DbUpdateException>(() => second.SaveChangesAsync());
+
+        Assert.That(Caseline.Web.Data.SaveConflicts.IsConflict(ex!), Is.True, "CaseWorkflow turns this into a message");
+        Assert.That(logger.Entries.Any(e => e.Level == Microsoft.Extensions.Logging.LogLevel.Critical), Is.False);
+        await using var check = SqlServerFixture.CreateAdminContext();
+        Assert.That(await check.Cases.CountAsync(c => c.ComplaintId == complaintId), Is.EqualTo(1));
+    }
+
+    [Test]
     [Category("REQ-20")]
     public async Task A_note_with_control_characters_is_refused()
     {

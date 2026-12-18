@@ -371,7 +371,15 @@ administrator, a per-deployment password, or both.
   are never deleted. The app's database login is denied those permissions, as
   it is for audit records.
 - Each case has a row version. A change submitted from an out-of-date page is
-  refused with a message, rather than overwriting someone else's change.
+  refused with a message, rather than overwriting someone else's change. Every
+  change, including adding a note, increases the case's `Revision` counter, so
+  the case row (and its row version) changes even when only a note was added.
+- If two people open a case for the same complaint at once, the database's
+  one-case-per-complaint index refuses the second, and the second person is told
+  a case already exists. Conflicts like this are not logged as audit failures
+  (`SaveConflicts`).
+- The role check always runs before input checks, so a caller who may not do an
+  action is refused and audited as Denied whatever they send.
 - Reference numbers are random (`CJ-` plus 8 characters for complaints, `K-year-`
   plus 6 for cases), so nobody can find other complaints by counting.
 - The regulatory-basis lookup (statute citations) is **not built**. A statute is
@@ -401,7 +409,9 @@ case; other control characters get the page's message.
 **Date:** 2026-12-18
 **Decision:** `POST /Complaints/File` is limited per client address
 (`PublicForm:SubmissionsPerTenMinutes`, default 10) using ASP.NET Core's built-in
-rate limiter. Over the limit, the response is 429 with a plain message.
+rate limiter. Over the limit, the response is 429 with a plain message. The check uses the page
+that routing resolved, not the URL text, so other spellings of the address share
+the limit. A limit outside 1 to 1000 stops the app at startup.
 **Why:** The form needs no sign-in, so without a limit one client could fill the
 intake queue. **Limitation:** behind a proxy or load balancer every client would
 share the proxy's address; the forwarded-address header would then need

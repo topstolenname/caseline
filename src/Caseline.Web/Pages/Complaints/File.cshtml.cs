@@ -29,6 +29,7 @@ public class FileModel(CaselineDbContext db, AuditLog audit, TimeProvider clock)
 
         [StringLength(Complaint.EmailMaxLength, ErrorMessage = "Email addresses can be at most 254 characters.")]
         [EmailAddress(ErrorMessage = "Enter an email address like name@example.com.")]
+        [PlainText]
         public string? ContactEmail { get; set; }
 
         [RegularExpression(@"^[0-9 ()+.\-]{7,20}\z", ErrorMessage = "Enter a phone number using digits, spaces, brackets, dots, hyphens or +.")]

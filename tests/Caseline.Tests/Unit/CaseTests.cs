@@ -176,6 +176,30 @@ public class CaseTests
 
     [Test]
     [Category("REQ-20")]
+    public void A_narrative_padded_with_spaces_does_not_count_the_spaces()
+    {
+        Assert.Throws<ArgumentException>(() => Complaint.Submit(
+            ReferenceNumbers.NewComplaintReference(), "Pat Example", "pat@example.test", null,
+            ComplaintSubjectType.Agent, "Example Agency", "Too short." + new string(' ', 30), Now));
+    }
+
+    [Test]
+    [Category("REQ-26")]
+    public void Adding_a_note_counts_as_a_change_to_the_case()
+    {
+        var c = NewCase();
+        c.Route(CaseUnit.ConsumerServices, Intake, Now);
+        c.Assign(Investigator, "Ivy", Supervisor, Now);
+        var before = c.Revision;
+
+        c.AddNote("A synthetic note at the same moment.", Supervisor, actorIsSupervisor: true, Now);
+
+        Assert.That(c.Revision, Is.EqualTo(before + 1));
+        Assert.That(c.Revision, Is.EqualTo(c.Events.Count), "one revision per history entry");
+    }
+
+    [Test]
+    [Category("REQ-20")]
     public void A_note_must_not_be_empty_or_too_long()
     {
         var c = NewCase();

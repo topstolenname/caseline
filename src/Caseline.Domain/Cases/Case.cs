@@ -51,6 +51,14 @@ public sealed class Case
 
     public DateTimeOffset? ClosedAtUtc { get; private set; }
 
+    /// <summary>
+    /// How many changes the case has had, including notes: one per history entry.
+    /// Every change increases it, which also updates the case row, so
+    /// <see cref="RowVersion"/> changes too and a page opened before a note was
+    /// added is out of date. (A time stamp would not do: two changes can share one.)
+    /// </summary>
+    public int Revision { get; private set; }
+
     /// <summary>Changes on every save, so two people cannot overwrite each other's change unnoticed.</summary>
     public byte[] RowVersion { get; private set; } = [];
 
@@ -82,6 +90,7 @@ public sealed class Case
             Category = category,
             Status = CaseStatus.New,
             CreatedAtUtc = now.ToUniversalTime(),
+            Revision = 1,
         };
         created._events.Add(new CaseEvent(CaseEventKind.Opened, actorId, now,
             $"Case opened from complaint {complaint.ReferenceNumber}; category {category}."));
@@ -159,6 +168,7 @@ public sealed class Case
         _notes.Add(new CaseNote(actorId, trimmed, now));
         // The history records that a note was added, never what it says.
         _events.Add(new CaseEvent(CaseEventKind.NoteAdded, actorId, now, "Note added."));
+        Revision++;
     }
 
     /// <summary>The assigned investigator proposes closing the case with a disposition.</summary>
@@ -232,6 +242,7 @@ public sealed class Case
     {
         var from = Status;
         Status = to;
+        Revision++;
         _events.Add(new CaseEvent(kind, actorId, now, $"{summary} Status {from} to {to}.", subjectUserId));
     }
 }

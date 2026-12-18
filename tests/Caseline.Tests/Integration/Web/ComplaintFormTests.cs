@@ -34,6 +34,8 @@ public class ComplaintFormTests
 
     [TestCase("Input.ComplainantName", "Pat\u001BExample", "Remove special control characters")]
     [TestCase("Input.SubjectName", "Example\u0007Mutual", "Remove special control characters")]
+    [TestCase("Input.ContactEmail", "pat\u001B@example.test", "Remove special control characters")]
+    [TestCase("Input.ContactEmail", "pat\r\n@example.test", "Remove special control characters")]
     [TestCase("Input.SubjectType", "99", "Choose who the complaint is about from the list.")]
     [TestCase("Input.Narrative", "Too short.", "Describe what happened in 20 to 4,000 characters.")]
     [TestCase("Input.ContactEmail", "not-an-email", "Enter an email address like name@example.com.")]

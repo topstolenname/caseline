@@ -23,7 +23,9 @@ namespace Caseline.Web.Data;
 /// an audit record that the calling code added.</item>
 /// </list>
 /// One SaveChanges call is one database transaction, so if an audit record
-/// cannot be written, the change is rolled back too (REQ-35).
+/// cannot be written, the change is rolled back too (REQ-35). A conflict with
+/// someone else's change (<see cref="SaveConflicts"/>) also rolls both back, but
+/// is the caller's to report, so it is not logged as an audit failure.
 /// </summary>
 public class CaselineDbContext(
     DbContextOptions<CaselineDbContext> options,
@@ -139,7 +141,7 @@ public class CaselineDbContext(
         {
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
-        catch (DbUpdateException ex) when (HasPendingAuditRecords())
+        catch (DbUpdateException ex) when (HasPendingAuditRecords() && !SaveConflicts.IsConflict(ex))
         {
             LogAuditFailure(ex);
             throw;
@@ -153,7 +155,7 @@ public class CaselineDbContext(
         {
             return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
-        catch (DbUpdateException ex) when (HasPendingAuditRecords())
+        catch (DbUpdateException ex) when (HasPendingAuditRecords() && !SaveConflicts.IsConflict(ex))
         {
             LogAuditFailure(ex);
             throw;

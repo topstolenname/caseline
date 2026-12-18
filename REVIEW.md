@@ -1,6 +1,6 @@
 # Review checklist
 
-The reviewer checks every pull request against this list before approving it
+The reviewer checks every pull request against this list before merging it
 (REQ-31). Any "no" blocks the merge until it is fixed or explained in the pull
 request.
 
