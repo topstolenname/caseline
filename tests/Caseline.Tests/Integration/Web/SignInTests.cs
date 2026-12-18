@@ -182,6 +182,20 @@ public class SignInTests
 
     [Test]
     [Category("REQ-37")]
+    public async Task A_password_typed_into_the_user_name_box_is_not_recorded()
+    {
+        const string typedPassword = "My-Secret-Passw0rd!";
+        using var browser = _app.NewBrowser();
+
+        await browser.SubmitPasswordAsync(typedPassword, "anything-at-all");
+
+        await using var db = SqlServerFixture.CreateAdminContext();
+        Assert.That(await db.AuditRecords.AnyAsync(a => a.SubjectId == typedPassword || a.Details!.Contains(typedPassword)), Is.False);
+        Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "SignIn.Failed" && a.SubjectId == "(not a valid user name)"), Is.True);
+    }
+
+    [Test]
+    [Category("REQ-37")]
     public async Task Sign_in_audit_records_never_contain_passwords_codes_or_keys()
     {
         var account = await _app.CreateAccountAsync(Roles.Supervisor);

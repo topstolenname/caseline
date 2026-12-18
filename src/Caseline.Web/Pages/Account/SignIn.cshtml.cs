@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using Caseline.Domain.Auditing;
 using Caseline.Web.Accounts;
 using Caseline.Web.Auditing;
@@ -55,7 +56,10 @@ public class SignInModel(
         var user = await userManager.FindByNameAsync(Input.UserName);
         if (user is null)
         {
-            await audit.WriteAsync("SignIn.Failed", AuditOutcome.Failure, "UserName", Input.UserName, "Unknown user name.");
+            // Record what was typed only if it looks like a user name. A password typed into
+            // the wrong box usually contains symbols, so it is not recorded (REQ-37, D-017).
+            var typed = LooksLikeUserName(Input.UserName) ? Input.UserName : "(not a valid user name)";
+            await audit.WriteAsync("SignIn.Failed", AuditOutcome.Failure, "UserName", typed, "Unknown user name.");
             return Failed();
         }
 
@@ -91,6 +95,9 @@ public class SignInModel(
         await audit.WriteAsync("SignIn.Failed", AuditOutcome.Failure, "User", user.Id, "Wrong password.");
         return Failed();
     }
+
+    private static bool LooksLikeUserName(string value) =>
+        Regex.IsMatch(value, @"^[A-Za-z0-9.\-]{1,32}$");
 
     private PageResult Failed()
     {

@@ -249,11 +249,13 @@ explain. A real agency might add self-service for non-privileged users.
 
 **Why:** Field names are enough for an auditor to see what changed. Values
 would put secrets into a log that many people can read.
-**Known limitation:** a failed sign-in for an unknown user name records the
-typed name (length-bounded), because auditors need it to spot password-guessing.
-If someone types their password into the user name box by mistake, it will
-appear in that record. Real systems accept the same trade-off. A stricter
-option would be to record a hash of the typed name instead.
+**Unknown user names:** a failed sign-in for an unknown user name records the
+typed name, because auditors need it to spot password-guessing. It is recorded
+only if it looks like a user name (letters, digits, dots and hyphens, up to 32
+characters). Otherwise it is recorded as "(not a valid user name)", so a
+password typed into the user name box by mistake is not recorded if it contains
+a symbol. **Known limitation:** a password made only of letters and digits would
+still be recorded. A stricter option would be to record a keyed hash instead.
 **Rejected:** recording before and after values, which would leak secrets.
 Writing account audit records by hand at each call site, which would miss the
 changes Identity makes internally, such as failed-attempt counters.
@@ -331,3 +333,13 @@ disk. The idle limit comes from `Security:IdleTimeoutMinutes`. After sign-in,
 the staff home page shows when the previous session started, in UTC (REQ-07).
 **Why:** Sliding expiry gives exactly "15 minutes of inactivity". UTC avoids
 time-zone ambiguity in a demo. A real system would show local time.
+
+## D-023: The local stack listens on this machine only
+
+**Date:** 2026-12-17
+**Decision:** `compose.yaml` publishes ports 8080 and 8443 on `127.0.0.1` only.
+**Why:** The demo accounts, including `admin.demo`, share a password that is
+published in `.env.example`. On a network-reachable machine, anyone could sign
+in first and enrol their own authenticator. Raised by an automated security
+review of the M2 commit. A hosted demo (Phase 3) needs its own answer: no demo
+administrator, a per-deployment password, or both.

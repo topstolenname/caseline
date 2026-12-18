@@ -59,8 +59,10 @@ services:
     volumes:
       - caseline-certs:/https:ro
     ports:
-      - "8080:8080"   # HTTP: redirects to HTTPS only
-      - "8443:8443"   # HTTPS
+      # Bound to this machine only: the demo accounts' password is published in
+      # .env.example, so the app must not be reachable from the network (D-023).
+      - "127.0.0.1:8080:8080"   # HTTP: redirects to HTTPS only
+      - "127.0.0.1:8443:8443"   # HTTPS
 
 volumes:
   caseline-db:
