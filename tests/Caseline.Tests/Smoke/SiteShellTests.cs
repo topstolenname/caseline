@@ -1,19 +1,18 @@
 using Caseline.Web;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Caseline.Tests.Smoke;
 
 /// <summary>
 /// Checks that the app starts and that every page carries the demonstration
-/// disclaimer required by the project's ground rules (handoff section 2, rule 3).
+/// disclaimer (see CLAUDE.md rule 4 and D-005).
 /// </summary>
 [TestFixture]
 public class SiteShellTests
 {
-    private WebApplicationFactory<Program> _factory = null!;
+    private TestAppFactory _factory = null!;
 
     [OneTimeSetUp]
-    public void StartApp() => _factory = new WebApplicationFactory<Program>();
+    public void StartApp() => _factory = new TestAppFactory();
 
     [OneTimeTearDown]
     public void StopApp() => _factory.Dispose();

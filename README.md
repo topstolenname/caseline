@@ -11,7 +11,7 @@ standard it addresses and the test that proves it.
 
 ## Status
 
-Under active development. **Milestone M0 (skeleton) is complete.** The matrix
+Under active development. **Milestones M0 (skeleton) and M1 (audit backbone) are complete.** The matrix
 shows what is built and what is still planned; nothing is marked as
 implemented before its test passes.
 
@@ -26,7 +26,8 @@ docker compose up --build
 
 Then open http://localhost:8080.
 
-To run the tests you need the .NET 10 SDK: `dotnet test`.
+To run the tests you need the .NET 10 SDK, and Docker running, because the
+integration tests start their own SQL Server: `dotnet test`.
 
 ## What it is
 
@@ -51,5 +52,5 @@ To run the tests you need the .NET 10 SDK: `dotnet test`.
 ## How it was built
 
 The code is written by an AI coding agent (Claude Code). Every pull request
-is reviewed and approved by the human owner against [REVIEW.md](REVIEW.md)
+is reviewed by the human owner against [REVIEW.md](REVIEW.md)
 before it is merged.

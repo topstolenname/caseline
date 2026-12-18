@@ -10,7 +10,11 @@ request.
 - [ ] If the audit write fails, the change does not happen. There is no
       try/catch that hides an audit failure.
 - [ ] Nothing updates or deletes audit rows, whether in C#, in SQL, or in a
-      migration.
+      migration. The one exception is `DatabaseCommands.PruneAuditAsync`
+      (REQ-38): it runs under the owner's login, deletes only records older than
+      the retention period, and audits itself. No other exception is allowed.
+- [ ] No bulk `ExecuteUpdate`/`ExecuteDelete` (or raw SQL writes) on cases or
+      accounts. They bypass `SaveChanges`, and with it the audit check.
 - [ ] Audit records contain no passwords, MFA codes, session tokens, or
       complaint narrative. Any user-supplied text is length-bounded.
 - [ ] Audit timestamps are UTC.

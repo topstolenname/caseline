@@ -1,0 +1,20 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Caseline.Web.Data;
+
+/// <summary>
+/// Used only by the "dotnet ef migrations" tool to build the model when
+/// generating migration code. It never connects to a database.
+/// </summary>
+public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<CaselineDbContext>
+{
+    public CaselineDbContext CreateDbContext(string[] args)
+    {
+        var options = new DbContextOptionsBuilder<CaselineDbContext>()
+            .UseSqlServer("Server=design-time-only;Database=Caseline")
+            .Options;
+        return new CaselineDbContext(options, NullLogger<CaselineDbContext>.Instance);
+    }
+}

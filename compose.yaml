@@ -1,4 +1,4 @@
-# Local stack: the Caseline web app and SQL Server.
+# Local stack: SQL Server, a one-off database setup step, and the Caseline web app.
 # Start with:  cp .env.example .env   then   docker compose up --build
 services:
   db:
@@ -16,13 +16,28 @@ services:
       retries: 12
       start_period: 20s
 
-  web:
+  # Runs once with the database owner's credentials: applies migrations and
+  # creates the restricted login the web app uses. Then exits.
+  db-setup:
+    image: caseline-web:local
     build: .
+    command: ["setup-database"]
     depends_on:
       db:
         condition: service_healthy
     environment:
+      ConnectionStrings__Admin: "Server=db;Database=Caseline;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+      Database__AppLoginPassword: ${CASELINE_APP_DB_PASSWORD:?Set CASELINE_APP_DB_PASSWORD in .env (copy .env.example)}
+
+  # The web app only ever gets the restricted login, never the owner's.
+  web:
+    image: caseline-web:local
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+    environment:
       ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__App: "Server=db;Database=Caseline;User Id=caseline_app;Password=${CASELINE_APP_DB_PASSWORD};Encrypt=True;TrustServerCertificate=True"
     ports:
       - "8080:8080"
 
