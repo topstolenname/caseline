@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Caseline.Domain/Caseline.Domain.csproj" />
+    <Project Path="src/Caseline.Web/Caseline.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Caseline.Tests/Caseline.Tests.csproj" />
+  </Folder>
+</Solution>

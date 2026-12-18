@@ -1,0 +1,118 @@
+# Decision log
+
+One entry per real decision: what was decided, why, and what was rejected.
+Newest entries go at the bottom. Control references are to ENT-201 v5.26.10.30
+and the KITS report dated 2026-12-11 unless stated otherwise.
+
+---
+
+## D-001: Target .NET 10 (LTS) instead of the KITS-listed .NET 8
+
+**Date:** 2026-12-17
+**Decision:** The app targets `net10.0`.
+**Why:** KITS 8200 lists ".NET 8 (Long Term Support)". Microsoft ended support
+for .NET 8 on 2026-11-10. ENT-201 SA-22 item 1 requires agencies to "replace
+system components when support for the components is no longer available from
+the developer, vendor, or manufacturer". .NET 10 is the current LTS release and
+is supported until 2028-11-14. The code avoids .NET 10-only APIs where practical,
+so retargeting to `net8.0` would be a small change.
+**Rejected:** .NET 8, which matches the KITS listing literally but is past end of
+support. .NET 11, which is a short-term-support release.
+
+## D-002: ASP.NET Core Identity for sign-in instead of Keycloak or Entra ID
+
+**Date:** 2026-12-17
+**Decision:** Staff sign-in uses ASP.NET Core Identity with TOTP multi-factor
+authentication.
+**Why:** Lockout, MFA and session timeouts become the app's own code and tests,
+which is what this project is meant to demonstrate. It also avoids running
+another heavy container. Identity is part of ASP.NET Core (KITS 8200).
+**Rejected:** Keycloak (KITS 7560) and Entra ID (KITS 5400). Both are the likely
+production choices, but they would move these controls into another product's
+settings.
+
+## D-003: Server-rendered Razor Pages with no CSS or JavaScript framework
+
+**Date:** 2026-12-17
+**Decision:** Pages are rendered on the server. The default template's Bootstrap,
+jQuery and jQuery Validation files were removed. The app uses one hand-written
+stylesheet and no JavaScript.
+**Why:** CM-10 item 3 requires open-source software to be "approved and listed in
+the Kentucky Information Technology Standards (KITS)". jQuery is listed in KITS
+8200, but Bootstrap and jQuery Validation are not, so every package left out is
+one less deviation. Server-rendered pages are also simpler to make accessible
+and easier to explain. Validation in the browser is only a convenience; the
+control is server-side validation (REQ-20).
+**Rejected:** keeping the template's front-end libraries, and a single-page
+JavaScript front end.
+
+## D-004: SQL Server 2022 Developer edition in a Linux container
+
+**Date:** 2026-12-17
+**Decision:** Local development and the compose stack run
+`mcr.microsoft.com/mssql/server:2022-latest` with `MSSQL_PID=Developer`.
+**Why:** KITS 2400 lists "Microsoft SQL Server Developer". The container lets the
+whole stack start with one command on any machine with Docker.
+**Deviation recorded:** KITS 2400 also lists "SQL Server – on Windows". This
+project runs SQL Server on Linux inside a container, which is not listed
+separately.
+**Rejected:** SQL Server Express (no advantage for local development), and
+installing SQL Server directly on the host.
+
+## D-005: Fictional agency name
+
+**Date:** 2026-12-17
+**Decision:** The fictional agency is the "Commonwealth of Juniper Insurance
+Bureau". The name is defined once, in `src/Caseline.Web/SiteInfo.cs`.
+**Why:** The project must not use any real agency's name, seal, colours or web
+template. Every page carries the footer "Demonstration system. Not affiliated
+with any government agency. All data is fictional."
+**Rejected:** "State of Franklin Insurance Bureau".
+
+## D-006: Test packages not individually listed in KITS
+
+**Date:** 2026-12-17
+**Decision:** Tests use NUnit (listed in KITS 8200 as "Nunit"). They also need
+packages that KITS does not list individually: `Microsoft.NET.Test.Sdk`,
+`NUnit3TestAdapter`, `NUnit.Analyzers`, `coverlet.collector` and
+`Microsoft.AspNetCore.Mvc.Testing`.
+**Why:** NUnit cannot run under `dotnet test` without a test adapter and the test
+SDK. `Mvc.Testing` starts the app in memory so that tests can make real HTTP
+requests to it. Coverlet produces coverage evidence for REQ-30.
+**Deviation recorded:** these packages are listed with their licences in
+`dependencies.md` (REQ-28, CM-10).
+
+## D-007: Design patterns borrowed from Cloudflare OS
+
+**Date:** 2026-12-17
+**Decision:** Four requirements, and the `REVIEW.md` checklist, adapt design ideas
+from the open-source `cloudflare/cloudflare-os` project's documentation. Only
+the ideas are borrowed, not code:
+- REQ-35: write the audit record before the change takes effect, and fail closed.
+  Caseline does this with one database transaction.
+- REQ-36: security settings come from the deployment environment, and invalid
+  values stop the app from starting.
+- REQ-37: audit records are bounded in length and never contain secrets.
+- REQ-38: a minimum audit retention period set by the deployment.
+- `REVIEW.md`: a list of invariants that the reviewer checks on every pull request.
+
+**Why:** these patterns are cheap to build in from the start and expensive to add
+later.
+**Rejected:** building on Cloudflare OS itself. Its apps run as TypeScript on
+Cloudflare Workers, which would mean abandoning the KITS-listed stack.
+
+## D-008: KITS overview page not kept as a reference
+
+**Date:** 2026-12-17
+**Decision:** The planned `KITS_overview.md` (COT's description of KITS) was
+dropped from `docs/references/`.
+**Why:** It is background material. Every claim in the matrix cites the KITS
+report PDF itself.
+
+## D-009: First commit pushed directly to `main`
+
+**Date:** 2026-12-17
+**Decision:** The initial skeleton was pushed straight to `main` to create the
+repository. Branch protection was turned on immediately afterwards. Every later
+change reaches `main` by pull request (REQ-31).
+**Why:** A branch cannot be protected until it exists.

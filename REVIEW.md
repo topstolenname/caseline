@@ -1,0 +1,48 @@
+# Review checklist
+
+The reviewer checks every pull request against this list before approving it
+(REQ-31). Any "no" blocks the merge until it is fixed or explained in the pull
+request.
+
+## Audit (REQ-15 to REQ-17, REQ-35, REQ-37)
+- [ ] Every code path that changes a case or an account writes an audit record
+      **in the same transaction** as the change.
+- [ ] If the audit write fails, the change does not happen. There is no
+      try/catch that hides an audit failure.
+- [ ] Nothing updates or deletes audit rows, whether in C#, in SQL, or in a
+      migration.
+- [ ] Audit records contain no passwords, MFA codes, session tokens, or
+      complaint narrative. Any user-supplied text is length-bounded.
+- [ ] Audit timestamps are UTC.
+
+## Access control (REQ-09 to REQ-11)
+- [ ] Every role check happens on the server, in the page handler or a policy.
+      Hiding a button doesn't count.
+- [ ] An investigator cannot approve closure of a case they investigated, and
+      that is enforced in the domain rule, not only in the UI.
+- [ ] Administrators cannot reach case content or change the audit log.
+
+## Configuration (REQ-36)
+- [ ] No security setting is read from the database or changed from a screen in
+      the app.
+- [ ] New security settings are validated at startup and stop the app if missing
+      or invalid.
+
+## Input and errors (REQ-20, REQ-21, REQ-23)
+- [ ] All input is validated on the server for length, character set and allowed
+      values.
+- [ ] Error pages and messages reveal no stack traces, SQL, or file paths.
+- [ ] Forms that change state carry anti-forgery tokens.
+
+## Honesty and data (REQ-34, ground rules)
+- [ ] Seed data, screenshots and test data are synthetic.
+- [ ] Every new or changed matrix row points to a passing test or to exact
+      configuration. Nothing is marked "Implemented" without one.
+- [ ] Nothing claims to be "compliant with ENT-201".
+- [ ] New third-party packages are added to `docs/dependencies.md`, with the KITS
+      status noted (CM-10).
+- [ ] Any real decision is recorded in `docs/DECISIONS.md`.
+
+## Tests
+- [ ] New behaviour has NUnit tests tagged with `[Category("REQ-xx")]`.
+- [ ] `dotnet test` passes locally.

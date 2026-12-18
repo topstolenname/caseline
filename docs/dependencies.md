@@ -1,0 +1,43 @@
+# Dependency inventory
+
+Every third-party component Caseline uses, with its licence and whether the
+KITS report dated 2026-12-11 lists it (REQ-28, CM-10). Licences are taken from
+each package's own metadata. Keep this file up to date whenever a package or
+image is added, removed or upgraded.
+
+**Status:** started in M0. The full REQ-28 inventory, including transitive
+packages, is Phase 2.
+
+## Runtime and framework
+
+| Component | Version | Licence | KITS | Note |
+|---|---|---|---|---|
+| .NET / ASP.NET Core | 10.0 (LTS) | MIT | 8200 lists ASP.NET (C# or VB) and ".NET 8 (Long Term Support)" | .NET 10 instead of 8: see D-001 |
+
+## NuGet packages: application
+
+None yet beyond the ASP.NET Core shared framework.
+
+## NuGet packages: tests only (not shipped)
+
+| Package | Version | Licence | KITS | Note |
+|---|---|---|---|---|
+| NUnit | 4.6.1 | MIT | Listed (8200, "Nunit") | |
+| NUnit3TestAdapter | 6.4.0 | MIT | Not listed | Runs NUnit under `dotnet test`. D-006 |
+| NUnit.Analyzers | 4.16.0 | MIT | Not listed | Compile-time checks on test code. D-006 |
+| Microsoft.NET.Test.Sdk | 18.13.0 | MIT | Not listed | Required by `dotnet test`. D-006 |
+| coverlet.collector | 10.1.1 | MIT | Not listed | Coverage evidence for REQ-30. D-006 |
+| Microsoft.AspNetCore.Mvc.Testing | 10.0.16 | MIT | Not listed | Starts the app in memory for tests. D-006 |
+
+## Container images
+
+| Image | Licence | KITS | Note |
+|---|---|---|---|
+| `mcr.microsoft.com/dotnet/sdk:10.0` | MIT | Part of .NET (8200) | Build stage only |
+| `mcr.microsoft.com/dotnet/aspnet:10.0` | MIT | Part of .NET (8200) | Runtime image |
+| `mcr.microsoft.com/mssql/server:2022-latest` | Microsoft SQL Server Developer edition licence (non-production use) | 2400 lists "Microsoft SQL Server Developer" | Runs on Linux. D-004 |
+
+## Front-end
+
+None. The template's Bootstrap, jQuery and jQuery Validation files were
+removed (D-003).
