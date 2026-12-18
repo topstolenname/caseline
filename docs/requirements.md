@@ -63,8 +63,11 @@ they are marked anything other than "Planned".
 - **REQ-24:** this project does not claim FIPS 140-2 validation. The matrix states
   the encryption mechanism used and marks the FIPS aspect "Not applicable in a demo".
 - **REQ-31:** the project has one human developer. Code is written by an AI coding
-  agent and reviewed and approved by that developer before merge. The matrix
-  describes it as "author is the AI agent, reviewer is the human".
+  agent, and the developer reviews each pull request before merging it. The
+  review is recorded as a pull request review comment, because GitHub does not
+  allow a formal approval from the account that opened the pull request (see
+  D-010). The matrix describes it as "author is the AI agent, reviewer is the
+  human".
 - **Password rules (IA-5):** ENT-201 defers to COT-156 *Password Management
   Process*, which this project has not reviewed. Password rules are marked
   "Partial: COT-156 not reviewed". No values are attributed to COT.
