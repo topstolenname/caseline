@@ -100,6 +100,22 @@ public class TransportAndCookieTests
 
     [Test]
     [Category("REQ-23")]
+    public async Task The_one_time_message_cookie_is_Secure_HttpOnly_and_SameSite_Strict()
+    {
+        var admin = await _app.CreateAccountAsync(Roles.Administrator);
+        var target = await _app.CreateAccountAsync(Roles.Investigator);
+        using var browser = await _app.SignedInBrowserAsync(admin);
+
+        var (response, _) = await browser.PostFormAsync("/Admin/Users", new(), $"/Admin/Users?handler=Disable&id={target.Id}");
+
+        var notice = response.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("Caseline.Notice="));
+        Assert.That(notice, Does.Contain("secure").IgnoreCase);
+        Assert.That(notice, Does.Contain("httponly").IgnoreCase);
+        Assert.That(notice, Does.Contain("samesite=strict").IgnoreCase);
+    }
+
+    [Test]
+    [Category("REQ-23")]
     public async Task A_form_post_without_an_anti_forgery_token_is_rejected()
     {
         using var browser = _app.NewBrowser();

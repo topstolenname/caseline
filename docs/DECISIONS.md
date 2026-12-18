@@ -288,8 +288,16 @@ the key with the account means no account can ever sign in on a password alone.
 As a further safeguard, if Identity ever reports a password-only sign-in
 success, the page signs the user out and refuses (REQ-02).
 **Known limitation:** anyone holding the temporary password before the real
-owner signs in could enrol their own authenticator. The mitigation is
-procedural: the temporary password is handed over in person.
+owner signs in, including the administrator who created the account, could
+enrol their own authenticator. The mitigation is procedural: the temporary
+password is handed over in person, and the owner signs in straight away.
+Forcing a password change at first sign-in would **not** close this gap,
+because whoever signs in first could change the password and enrol anyway.
+It would only stop the administrator knowing the password after the owner has
+signed in, which is password hygiene (IA-5), not MFA protection. It is left
+out for now (D-018). Closing the gap properly needs an enrolment step that only
+the real owner can complete, such as a one-time link sent out-of-band or
+in-person identity proofing.
 **Not claimed:** IA-2(8) (replay-resistant authentication). ASP.NET Core
 Identity accepts the same code more than once within its time window.
 **Rejected:** a QR code library, which is another package not listed in KITS.

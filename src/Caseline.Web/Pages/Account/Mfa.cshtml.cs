@@ -46,6 +46,11 @@ public class MfaModel(
             return RedirectToPage("SignIn", new { expired = true });
         }
 
+        if (user.IsDisabled)
+        {
+            return await RefuseDisabledAsync(user);
+        }
+
         await PrepareAsync(user);
         return Page();
     }
@@ -56,6 +61,12 @@ public class MfaModel(
         if (user is null)
         {
             return RedirectToPage("SignIn", new { expired = true });
+        }
+
+        // An account disabled between the two sign-in steps stops here: no setup key, no code check.
+        if (user.IsDisabled)
+        {
+            return await RefuseDisabledAsync(user);
         }
 
         await PrepareAsync(user);
@@ -86,9 +97,21 @@ public class MfaModel(
             return RedirectToPage("SignIn");
         }
 
+        if (result.IsNotAllowed)
+        {
+            return await RefuseDisabledAsync(user);
+        }
+
         await audit.WriteAsync("SignIn.MfaFailed", AuditOutcome.Failure, "User", user.Id, "Wrong MFA code.");
         ErrorMessage = "That code did not match. Wait for a new code in your app and try again.";
         return Page();
+    }
+
+    private async Task<IActionResult> RefuseDisabledAsync(ApplicationUser user)
+    {
+        await audit.WriteAsync("SignIn.NotAllowed", AuditOutcome.Denied, "User", user.Id, "Account is disabled.");
+        await signInManager.SignOutAsync();
+        return RedirectToPage("SignIn");
     }
 
     private async Task PrepareAsync(ApplicationUser user)

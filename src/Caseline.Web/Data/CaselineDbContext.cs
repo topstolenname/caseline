@@ -172,12 +172,20 @@ public class CaselineDbContext(
             subjectType: userId is null ? null : "User", subjectId: userId, details: details);
     }
 
+    /// <summary>
+    /// Names the fields whose value really changed. Identity's UpdateAsync marks
+    /// every field as modified, so comparing old and new values is what stops
+    /// every update being reported as, for example, a password change.
+    /// </summary>
     private static string ChangedFields(EntityEntry entry)
     {
         var names = entry.Properties
-            .Where(p => p.IsModified && p.Metadata.Name != nameof(IdentityUser.ConcurrencyStamp))
-            .Select(p => p.Metadata.Name);
-        return "Changed: " + string.Join(", ", names);
+            .Where(p => p.IsModified
+                && p.Metadata.Name != nameof(IdentityUser.ConcurrencyStamp)
+                && !Equals(p.OriginalValue, p.CurrentValue))
+            .Select(p => p.Metadata.Name)
+            .ToList();
+        return names.Count == 0 ? "No field values changed." : "Changed: " + string.Join(", ", names);
     }
 
     private bool HasPendingAuditRecords() =>

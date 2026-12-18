@@ -3,6 +3,7 @@ using Caseline.Domain.Accounts;
 using Caseline.Domain.Auditing;
 using Caseline.Web.Accounts;
 using Caseline.Web.Auditing;
+using Caseline.Web.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -15,7 +16,8 @@ namespace Caseline.Web.Pages.Admin.Users;
 /// Creating an account is a privileged function and is audited (REQ-12, REQ-19).
 /// </summary>
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class CreateModel(AccountService accounts, UserManager<ApplicationUser> userManager, AuditLog audit) : PageModel
+public class CreateModel(
+    AccountService accounts, UserManager<ApplicationUser> userManager, AuditLog audit, CaselineDbContext db) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = new();
@@ -72,9 +74,14 @@ public class CreateModel(AccountService accounts, UserManager<ApplicationUser> u
         }
 
         var password = AccountService.GenerateTemporaryPassword();
+
+        // The account and the administrator's "account created" record are saved together, or not at all.
+        await using var transaction = await db.Database.BeginTransactionAsync();
         var result = await accounts.CreateAsync(Input.UserName, Input.DisplayName.Trim(), Input.UserType!.Value, Input.Role, password);
         if (!result.Succeeded)
         {
+            await transaction.RollbackAsync();
+            db.ChangeTracker.Clear();
             var duplicate = result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.DuplicateUserName));
             await audit.WriteAsync("Admin.AccountCreated", AuditOutcome.Failure, "UserName", Input.UserName,
                 duplicate ? "User name already exists." : "Account could not be created.");
@@ -85,6 +92,7 @@ public class CreateModel(AccountService accounts, UserManager<ApplicationUser> u
 
         var user = await userManager.FindByNameAsync(Input.UserName);
         await audit.WriteAsync("Admin.AccountCreated", AuditOutcome.Success, "User", user!.Id, $"Role={Input.Role}");
+        await transaction.CommitAsync();
 
         CreatedUserName = Input.UserName;
         TemporaryPassword = password;

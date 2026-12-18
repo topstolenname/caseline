@@ -79,6 +79,15 @@ foreach (var scheme in new[] { IdentityConstants.ApplicationScheme, IdentityCons
 // A disabled account's open sessions end within a minute (its security stamp is changed on disable).
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 
+// The one-time "account unlocked" style messages travel in a cookie; give it the same flags (REQ-23).
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.CookieTempDataProviderOptions>(tempData =>
+{
+    tempData.Cookie.Name = "Caseline.Notice";
+    tempData.Cookie.HttpOnly = true;
+    tempData.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    tempData.Cookie.SameSite = SameSiteMode.Strict;
+});
+
 // REQ-22: browsers that have seen the site once must use HTTPS for a year.
 builder.Services.AddHsts(hsts => hsts.MaxAge = TimeSpan.FromDays(365));
 
@@ -100,7 +109,10 @@ builder.Services.AddRazorPages(pages =>
     pages.Conventions.AllowAnonymousToPage("/Index");
     pages.Conventions.AllowAnonymousToPage("/Privacy");
     pages.Conventions.AllowAnonymousToPage("/Error");
-    pages.Conventions.AllowAnonymousToFolder("/Account");
+    pages.Conventions.AllowAnonymousToPage("/Account/SignIn");
+    pages.Conventions.AllowAnonymousToPage("/Account/Mfa");
+    pages.Conventions.AllowAnonymousToPage("/Account/SignOut");
+    pages.Conventions.AllowAnonymousToPage("/Account/AccessDenied");
     pages.Conventions.AuthorizeFolder("/Admin", "Administrators");
 });
 

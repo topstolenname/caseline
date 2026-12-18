@@ -16,7 +16,8 @@ public class AccountService(UserManager<ApplicationUser> userManager, CaselineDb
     /// only asks for a second factor once an authenticator key exists, so a key
     /// is generated now; the user confirms it with their authenticator app at
     /// first sign-in (REQ-02). All steps run in one transaction, and each one
-    /// is audited automatically (REQ-12).
+    /// is audited automatically (REQ-12). If it fails, nothing is kept: the
+    /// caller's transaction (if any) must not be committed.
     /// </summary>
     public async Task<IdentityResult> CreateAsync(
         string userName, string displayName, UserType userType, string role, string password)
@@ -36,7 +37,10 @@ public class AccountService(UserManager<ApplicationUser> userManager, CaselineDb
             LockoutEnabled = true,
         };
 
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        // Join the caller's transaction if there is one (the create-account page
+        // wraps this and its own audit record in one), otherwise start one.
+        var ownsTransaction = db.Database.CurrentTransaction is null;
+        await using var transaction = ownsTransaction ? await db.Database.BeginTransactionAsync() : null;
 
         var result = await userManager.CreateAsync(user, password);
         if (result.Succeeded)
@@ -49,7 +53,7 @@ public class AccountService(UserManager<ApplicationUser> userManager, CaselineDb
             result = await userManager.ResetAuthenticatorKeyAsync(user);
         }
 
-        if (result.Succeeded)
+        if (result.Succeeded && transaction is not null)
         {
             await transaction.CommitAsync();
         }
@@ -78,6 +82,8 @@ public class AccountService(UserManager<ApplicationUser> userManager, CaselineDb
             chars.Add(all[RandomNumberGenerator.GetInt32(all.Length)]);
         }
 
-        return new string(chars.OrderBy(_ => RandomNumberGenerator.GetInt32(int.MaxValue)).ToArray());
+        var result = chars.ToArray();
+        RandomNumberGenerator.Shuffle<char>(result);
+        return new string(result);
     }
 }

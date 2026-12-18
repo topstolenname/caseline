@@ -2,6 +2,7 @@ using Caseline.Domain.Accounts;
 using Caseline.Domain.Auditing;
 using Caseline.Web.Accounts;
 using Caseline.Web.Auditing;
+using Caseline.Web.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -16,7 +17,8 @@ namespace Caseline.Web.Pages.Admin.Users;
 /// audited automatically (REQ-12). An administrator cannot use them on their own
 /// account, so a locked-out administrator needs another administrator (AC-7 item 3).
 /// </summary>
-public class IndexModel(UserManager<ApplicationUser> userManager, AuditLog audit, TimeProvider clock) : PageModel
+public class IndexModel(
+    UserManager<ApplicationUser> userManager, AuditLog audit, TimeProvider clock, CaselineDbContext db) : PageModel
 {
     public List<Row> Rows { get; } = [];
 
@@ -78,8 +80,31 @@ public class IndexModel(UserManager<ApplicationUser> userManager, AuditLog audit
             return Forbid();
         }
 
-        var result = await action(user);
-        await audit.WriteAsync(eventType, result.Succeeded ? AuditOutcome.Success : AuditOutcome.Failure, "User", user.Id);
+        // The account change (with its automatic audit record) and the administrator's
+        // audit record are saved together. If a step fails, the steps already
+        // done are rolled back and only the failure is recorded.
+        IdentityResult result;
+        await using (var transaction = await db.Database.BeginTransactionAsync())
+        {
+            var outcome = await action(user);
+            if (outcome.Succeeded)
+            {
+                await audit.WriteAsync(eventType, AuditOutcome.Success, "User", user.Id);
+                await transaction.CommitAsync();
+            }
+            else
+            {
+                await transaction.RollbackAsync();
+            }
+
+            result = outcome;
+        }
+
+        if (!result.Succeeded)
+        {
+            db.ChangeTracker.Clear();
+            await audit.WriteAsync(eventType, AuditOutcome.Failure, "User", user.Id);
+        }
 
         Message = result.Succeeded
             ? $"Account {user.UserName} {pastTense}."

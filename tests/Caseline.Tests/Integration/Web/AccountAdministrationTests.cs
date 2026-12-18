@@ -112,7 +112,9 @@ public class AccountAdministrationTests
         {
             "Admin.AccountDisabled", "Admin.AccountEnabled", "SignIn.NotAllowed",
         }));
-        Assert.That(events.Any(e => e.EventType == "Account.UserModified" && e.Details!.Contains("IsDisabled")), Is.True);
+        var disableRecord = events.First(e => e.EventType == "Account.UserModified" && e.Details!.Contains("IsDisabled"));
+        Assert.That(disableRecord.Details, Does.Not.Contain("PasswordHash"),
+            "only fields whose value changed are named, even though Identity marks every field modified");
     }
 
     [Test]
@@ -131,6 +133,58 @@ public class AccountAdministrationTests
 
         await using var db = SqlServerFixture.CreateAdminContext();
         Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "Account.UserRemoved" && a.SubjectId == target.Id), Is.True);
+    }
+
+    [Test]
+    [Category("REQ-02")]
+    [Category("REQ-12")]
+    public async Task An_account_disabled_between_the_two_sign_in_steps_sees_no_setup_key_and_cannot_finish()
+    {
+        var target = await _app.CreateAccountAsync(Roles.Investigator);
+        using var browser = _app.NewBrowser();
+        await browser.SubmitPasswordAsync(target.UserName, target.Password);
+
+        using (var scope = _app.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Caseline.Web.Accounts.ApplicationUser>>();
+            var user = await users.FindByIdAsync(target.Id);
+            user!.IsDisabled = true;
+            await users.UpdateAsync(user);
+        }
+
+        var (page, html) = await browser.GetAsync("/Account/Mfa");
+        var (staff, _) = await browser.GetAsync("/Staff");
+
+        Assert.That(page.Headers.Location?.OriginalString, Is.EqualTo("/Account/SignIn"));
+        Assert.That(html, Does.Not.Contain("setup-key"));
+        Assert.That(staff.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        await using var db = SqlServerFixture.CreateAdminContext();
+        Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "SignIn.NotAllowed" && a.SubjectId == target.Id), Is.True);
+        Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "SignIn.MfaFailed" && a.SubjectId == target.Id), Is.False);
+    }
+
+    [Test]
+    [Category("REQ-12")]
+    [Category("REQ-35")]
+    public async Task A_failed_account_creation_leaves_no_partial_account_and_records_the_failure()
+    {
+        var admin = await _app.CreateAccountAsync(Roles.Administrator);
+        var existing = await _app.CreateAccountAsync(Roles.Investigator);
+        using var browser = await _app.SignedInBrowserAsync(admin);
+
+        var (_, html) = await browser.PostFormAsync("/Admin/Users/Create", new()
+        {
+            ["Input.UserName"] = existing.UserName,
+            ["Input.DisplayName"] = "Duplicate Person",
+            ["Input.UserType"] = ((int)UserType.Employee).ToString(),
+            ["Input.Role"] = Roles.Supervisor,
+        });
+
+        Assert.That(html, Does.Contain("already taken"));
+        await using var db = SqlServerFixture.CreateAdminContext();
+        Assert.That(await db.Users.CountAsync(u => u.UserName == existing.UserName), Is.EqualTo(1));
+        Assert.That(await db.AuditRecords.AnyAsync(a =>
+            a.EventType == "Admin.AccountCreated" && a.Outcome == AuditOutcome.Failure && a.ActorId == admin.Id), Is.True);
     }
 
     [Test]

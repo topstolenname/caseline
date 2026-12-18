@@ -17,7 +17,7 @@ comes from, where it is implemented, the test that proves it, and its status.
 cover, such as AU-9 item 2's alerting, are not counted in the status. Each one
 is stated in the Note, so that a row marked Implemented never hides a gap in the
 control. A row stays Partial while part of its own wording is unproven: for
-example, REQ-35 covers account actions, which do not exist until M2.
+example, REQ-37 covers complaint narrative, which does not exist until M3.
 
 Control IDs refer to ENT-201 v5.26.10.30, and KITS references to the KITS report
 dated 2026-12-11. The control text in the PDF is re-read before a row is marked
@@ -47,7 +47,7 @@ anything other than "Planned".
 | REQ-20 | SI-10 | Server-side validation on the sign-in, MFA and create-account forms (lengths, patterns, allowed values) | `AccountAdministrationTests.The_server_rejects_a_user_type_or_role_that_is_not_in_the_list` | Partial | The complaint and case forms arrive in M3. |
 | REQ-21 | SI-11 | Generic sign-in failure message; the model binder's message is replaced with one that says how to fix the input; generic error page | `SignInTests` (failure message), `AccountAdministrationTests` (replaced message) | Partial | A test that an unhandled error shows no internals arrives in M3. |
 | REQ-22 | SC-8, SC-8(1), KITS 5515 | `TlsPolicy` (TLS 1.2 and 1.3 only), HTTPS redirection, and HSTS for one year (`Program.cs`); certificate set up in `compose.yaml` | `TransportAndCookieTests` (REQ-22 cases); evidence: `docs/evidence/tls-check-2026-12-18.txt` (TLS 1.0 and 1.1 refused by the server) | Implemented | The KITS 5515 Entrust certificate is "Not applicable in a demo": the certificate is self-signed (D-020). The connection to SQL Server inside compose is encrypted but trusts its certificate (D-015). |
-| REQ-23 | SC-23 | Session, MFA-pending and anti-forgery cookies are Secure, HttpOnly and SameSite=Strict; Razor Pages checks anti-forgery tokens on every POST (`Program.cs`) | `TransportAndCookieTests` (REQ-23 cases) | Implemented | Sign-out is a POST with a token. |
+| REQ-23 | SC-23 | Session, MFA-pending, anti-forgery and one-time-message (`Caseline.Notice`) cookies are Secure, HttpOnly and SameSite=Strict; Razor Pages checks anti-forgery tokens on every POST (`Program.cs`) | `TransportAndCookieTests` (REQ-23 cases) | Implemented | Sign-out is a POST with a token. |
 | REQ-24 | SC-28, SC-28(1) | | | Planned (Phase 2) | |
 | REQ-25 | RA-2, KITS 4080 | | | Planned (M3) | |
 | REQ-26 | KITS 2970 | | | Planned (M3) | |
