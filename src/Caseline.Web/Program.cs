@@ -145,6 +145,7 @@ builder.Services.AddRazorPages(pages =>
 {
     pages.Conventions.AllowAnonymousToPage("/Index");
     pages.Conventions.AllowAnonymousToPage("/Privacy");
+    pages.Conventions.AllowAnonymousToPage("/Accessibility");
     pages.Conventions.AllowAnonymousToPage("/Error");
     pages.Conventions.AllowAnonymousToPage("/Account/SignIn");
     pages.Conventions.AllowAnonymousToPage("/Account/Mfa");

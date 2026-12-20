@@ -95,6 +95,21 @@ recorded there. Neither is part of the app.
 | OWASP Dependency-Check | 13.1.0 | Apache-2.0 | 9994 lists "OWASP Dependency Check" | Also checked against its GPG signature (key `259A5540...D2D1ED`). Needs Java 11+, present on the runner. Uses the NVD API with a free key held as a repository secret. D-030 |
 | `mcr.microsoft.com/mssql/server:2022-latest` | as above | | | Also scanned (report only); see `security-findings.md` |
 
+## Accessibility checks (CI only)
+
+Used by `tests/accessibility/check.mjs` (REQ-27, D-032). None of it is part of
+the app, which still ships no JavaScript. Every npm package, transitive ones
+included, is in [`package-inventory.md`](package-inventory.md), generated from
+`package-lock.json`.
+
+| Component | Version | Licence | KITS | Note |
+|---|---|---|---|---|
+| Node.js | as on the runner (22.23 on 2026-12-20; 22.19+ needed) | MIT | 8200 lists "Node.js" | Preinstalled on GitHub's `ubuntu-24.04` runner |
+| axe-core and `@axe-core/playwright` | 4.14.1 | MPL-2.0 | 7025 lists "Axe Accessibility Checker Tool" | The page checks |
+| Lighthouse | 13.9.1 | Apache-2.0 | 7025 lists "Google Lighthouse" | Accessibility category only |
+| Playwright | 1.66.1 | Apache-2.0 | Not listed | Drives the browser and signs in, so axe and Lighthouse reach the staff pages. No listed tool does this. D-032 |
+| Chromium (headless shell, from Playwright) | the build Playwright 1.66.1 pins | BSD-3-Clause | Not listed | Downloaded by `npx playwright install` |
+
 ## Front-end
 
 None. The template's Bootstrap, jQuery and jQuery Validation files were

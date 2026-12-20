@@ -70,3 +70,59 @@ jobs:
           path: TestResults/
           retention-days: 90
           if-no-files-found: error
+
+  # REQ-27 (KITS 7025): axe and Lighthouse on every page, against the app as
+  # compose runs it (Production settings, TLS), signed in as each demo role.
+  accessibility:
+    name: Accessibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # .env.example's passwords are for local use only; this stack exists only
+      # for the length of the job and is reachable only from the runner.
+      - name: Start the app
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+          for attempt in $(seq 1 60); do
+            if curl -skf -o /dev/null https://localhost:8443/; then exit 0; fi
+            sleep 3
+          done
+          echo "::error::The app did not answer on https://localhost:8443 within 3 minutes."
+          docker compose logs
+          exit 1
+
+      # Node.js is preinstalled on the runner (KITS 8200 lists Node.js); Lighthouse needs 22.19 or later.
+      - name: Install the checkers
+        working-directory: tests/accessibility
+        run: |
+          node --version
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Check every page with axe and Lighthouse
+        working-directory: tests/accessibility
+        run: |
+          export CASELINE_DEMO_PASSWORD="$(grep '^CASELINE_DEMO_PASSWORD=' ../../.env | cut -d= -f2-)"
+          node check.mjs
+
+      - name: Summarise results
+        if: ${{ !cancelled() }}
+        run: cat tests/accessibility/reports/summary.md >> "$GITHUB_STEP_SUMMARY" || echo "No summary: the check stopped early." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the reports as evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accessibility-reports-${{ github.sha }}
+          path: tests/accessibility/reports/
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: App logs, if something failed
+        if: failure()
+        run: docker compose logs web

@@ -16,8 +16,8 @@ standard it addresses and the test that proves it.
 **Phase 1 is complete:** the public complaint form, staff sign-in with
 multi-factor authentication, the full case workflow, the audit trail and the
 auditor's screen. Of the 38 requirements in the
-[matrix](docs/traceability.md), 31 are implemented with passing tests, 3 are
-partial (each note says exactly what is missing), and 4 are planned for
+[matrix](docs/traceability.md), 32 are implemented with passing tests, 3 are
+partial (each note says exactly what is missing), and 3 are planned for
 Phase 2 (scanning, guides and similar). Nothing is marked as implemented
 before its test passes. Every pull request runs the full test suite in CI.
 
@@ -82,6 +82,21 @@ running.
 
 The same suite runs in GitHub Actions on every pull request
 (`.github/workflows/ci.yml`, D-028).
+
+**Accessibility checks** (REQ-27) run axe and Lighthouse on every page, signed
+in as each role, against the running compose stack. With the stack up and
+Node.js 22.19 or later:
+
+```bash
+cd tests/accessibility
+npm ci --ignore-scripts && npx playwright install chromium
+CASELINE_DEMO_PASSWORD=... node check.mjs    # the value from your .env
+```
+
+It signs in as the demo accounts, so use a fresh database
+(`docker compose down -v` first): an account already enrolled in MFA with a
+real authenticator app cannot be signed in by the script. Reports are written
+to `tests/accessibility/reports/`.
 
 ## What it is
 

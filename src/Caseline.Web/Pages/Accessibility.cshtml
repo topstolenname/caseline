@@ -1,0 +1,38 @@
+@page
+@model AccessibilityModel
+@{
+    ViewData["Title"] = "Accessibility";
+}
+
+<h1>Accessibility</h1>
+
+<p>
+    This demonstration system aims to be usable by everyone, including people
+    who use a keyboard, a screen reader or screen magnification. It is built to
+    the Kentucky Web Accessibility Standard described in KITS standard 7025,
+    which incorporates Section 508 of the Rehabilitation Act and the W3C Web
+    Content Accessibility Guidelines.
+</p>
+
+<h2>How it is checked</h2>
+<p>
+    Every change is checked automatically with two tools that KITS 7025 lists:
+    the axe accessibility checker, against WCAG 2.0, 2.1 and 2.2 at levels A
+    and AA, and Google Lighthouse. The checks cover every page, including staff
+    pages and forms showing their error messages. A change with any serious or
+    critical finding is not accepted.
+</p>
+
+<h2>What that does not prove</h2>
+<p>
+    Automated tools find only part of the problems people actually meet. This
+    system has not had a manual audit or testing with people who use assistive
+    technology, so it makes no claim of full conformance with WCAG.
+</p>
+
+<h2>Reporting a problem</h2>
+<p>
+    This is a demonstration for the fictional @SiteInfo.AgencyName, so there is
+    no one to contact. In a real service, this section would give a way to
+    report a problem and to ask for the information in another format.
+</p>
