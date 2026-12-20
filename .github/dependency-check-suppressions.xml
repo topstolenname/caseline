@@ -58,4 +58,11 @@
     <cve>CVE-2026-109461</cve>
   </suppress>
 
+  <suppress until="2027-01-20Z">
+    <notes>CVE-2026-109461: npm @azure/msal-node only (GHSA-xcx6-jx8p-x3h5). Not a .NET package.
+      First reported on the second run, when Dependency-Check listed this file on its own.</notes>
+    <packageUrl>pkg:generic/Microsoft.Identity.Client.Broker@4.84.2</packageUrl>
+    <cve>CVE-2026-109461</cve>
+  </suppress>
+
 </suppressions>
