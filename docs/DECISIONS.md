@@ -428,7 +428,8 @@ administrator, a per-deployment password, or both.
   a repeated case reference number, reaches the error page instead of being
   reported as the wrong cause.
 - Every refused case action is audited, opening a case included: Denied when
-  the role may not do it, Failure when a case rule refuses it. A refusal
+  the role may not do it, Failure when a case rule refuses it or the change
+  was made from an out-of-date page or lost to someone else's save. A refusal
   changes nothing, so its record is saved on its own; if that save fails, the
   user gets the error page, never a refusal without its record.
 - A repeated **complaint** reference number (8 random characters from 31, about

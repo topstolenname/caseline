@@ -322,8 +322,12 @@ public class CaseWorkflowTests
         await ActAsync(_investigator, caseId, "StartReview", version: staleVersion);
         var (_, html) = await _investigator.GetAsync($"/Cases/Details/{caseId}");
 
+        var current = await LoadCaseAsync(caseId);
         Assert.That(html, Does.Contain("Someone else changed this case"));
-        Assert.That((await LoadCaseAsync(caseId)).Status, Is.EqualTo(CaseStatus.Assigned));
+        Assert.That(current.Status, Is.EqualTo(CaseStatus.Assigned));
+        await using var db = SqlServerFixture.CreateAdminContext();
+        Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "Case.ReviewStarted" && a.Outcome == AuditOutcome.Failure
+            && a.SubjectId == current.ReferenceNumber && a.ActorId == _investigatorAccount.Id), Is.True, "the refusal is audited");
     }
 
     [Test]

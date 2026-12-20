@@ -115,6 +115,7 @@ public class CaseWorkflow(CaselineDbContext db, AuditLog audit, TimeProvider clo
 
         if (rowVersion is null || !rowVersion.SequenceEqual(target.RowVersion))
         {
+            await audit.WriteAsync(EventType(action), AuditOutcome.Failure, "Case", target.ReferenceNumber, "Page was out of date.");
             return WorkflowResult.Refused(WorkflowResult.ConflictMessage);
         }
 
@@ -135,6 +136,7 @@ public class CaseWorkflow(CaselineDbContext db, AuditLog audit, TimeProvider clo
         {
             db.ChangeTracker.Clear();
             logger.LogInformation(ex, "Case {CaseId} was changed by someone else first.", caseId);
+            await audit.WriteAsync(EventType(action), AuditOutcome.Failure, "Case", target.ReferenceNumber, "Someone else changed the case first.");
             return WorkflowResult.Refused(WorkflowResult.ConflictMessage);
         }
     }
