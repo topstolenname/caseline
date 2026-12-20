@@ -53,6 +53,18 @@ listed in KITS 8200. A full transitive inventory with licences is a Phase 2 item
 | `mcr.microsoft.com/dotnet/aspnet:10.0` | MIT | Part of .NET (8200) | Runtime image |
 | `mcr.microsoft.com/mssql/server:2022-latest` | Microsoft SQL Server Developer edition licence (non-production use) | 2400 lists "Microsoft SQL Server Developer" | Runs on Linux. D-004 |
 
+## CI (GitHub Actions)
+
+Each action is pinned to a full commit SHA in `.github/workflows/ci.yml`, so a
+moved tag cannot change what runs. The tag is noted beside the SHA.
+
+| Component | Version | Licence | KITS | Note |
+|---|---|---|---|---|
+| GitHub Actions (hosted runner `ubuntu-24.04`) | n/a | GitHub terms of service | 8200 lists "Git Hub (Bash/GUI) - distributed version-control platform"; Actions is not named | Free for public repositories. D-028 |
+| `actions/checkout` | v7.0.1 (`3d3c42e`) | MIT | Not listed | D-028 |
+| `actions/setup-dotnet` | v6.1.0 (`0f4a354`) | MIT | Not listed | D-028 |
+| `actions/upload-artifact` | v7.0.2 (`cf430e0`) | MIT | Not listed | D-028 |
+
 ## Front-end
 
 None. The template's Bootstrap, jQuery and jQuery Validation files were

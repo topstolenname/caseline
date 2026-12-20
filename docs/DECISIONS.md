@@ -508,3 +508,34 @@ need an outside service.
 records for events of interest"; AU-7 asks for on-demand reports that do "not
 alter the original content or time-ordering of audit records". AU-6 (reviewing
 the records and reporting findings) is the auditor's job, not the app's.
+
+## D-028: Tests run in CI on every pull request
+
+**Date:** 2026-12-20
+**Decision:**
+- `.github/workflows/ci.yml` runs on every pull request to `main`, on every push
+  to `main`, and on demand. It restores, builds in Release with warnings
+  treated as errors, and runs the whole test suite. The integration tests
+  start SQL Server 2022 in the runner's Docker through Testcontainers, as they
+  do locally, so CI tests the same schema and permissions.
+- The whole suite is the regression suite: nothing is skipped in CI, and no
+  test is marked as local-only.
+- Results (the TRX file and coverage data) are uploaded as an artifact named
+  after the commit, kept for 90 days, the longest GitHub allows. Each run's
+  page also shows a summary table. Because artifacts expire, `docs/evidence`
+  keeps a dated record of a CI run with its link and totals.
+- The workflow's token is read-only, checkout does not keep credentials, and
+  every action is pinned to a full commit SHA.
+- The check is required before merging to `main` (CM-3(2): changes are tested
+  and validated "before finalizing the implementation"). It is added to the
+  existing `main` ruleset once it has run once.
+
+**Why:** SA-11 item 2 asks for "integration, system, regression testing" at a
+set frequency, and item 3 for "evidence of the execution". Running on every
+pull request makes the frequency "every change".
+**Not covered here:** SA-11 items 1, 4 and 5 (an assessment plan, flaw
+remediation, correcting flaws) belong with the security scans (REQ-29).
+**Rejected:** Azure DevOps, which KITS names, because the repository already
+lives on GitHub and Azure DevOps would need a second account. Running only on
+`main`, which would test a change after it is merged rather than before.
+
