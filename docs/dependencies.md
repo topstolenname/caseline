@@ -72,8 +72,9 @@ on, not the out-of-support 6.0 driver line.)
 
 ## CI (GitHub Actions)
 
-Each action is pinned to a full commit SHA in `.github/workflows/ci.yml`, so a
-moved tag cannot change what runs. The tag is noted beside the SHA.
+Each action is pinned to a full commit SHA in the workflows (`ci.yml`,
+`security.yml`), so a moved tag cannot change what runs. The tag is noted beside
+the SHA.
 
 | Component | Version | Licence | KITS | Note |
 |---|---|---|---|---|
@@ -81,6 +82,18 @@ moved tag cannot change what runs. The tag is noted beside the SHA.
 | `actions/checkout` | v7.0.1 (`3d3c42e`) | MIT | Not listed | D-028 |
 | `actions/setup-dotnet` | v6.1.0 (`0f4a354`) | MIT | Not listed | D-028 |
 | `actions/upload-artifact` | v7.0.2 (`cf430e0`) | MIT | Not listed | D-028 |
+| `actions/cache` | v6.1.0 (`55cc834`) | MIT | Not listed | Keeps the scanners' vulnerability data between runs. D-030 |
+
+## Security scanners (CI only)
+
+Downloaded by `security.yml` at a fixed version and checked against the SHA-256
+recorded there. Neither is part of the app.
+
+| Component | Version | Licence | KITS | Note |
+|---|---|---|---|---|
+| Trivy (Aqua Security) | 0.77.0 | Apache-2.0 | 5530 lists "Trivy" (filed under Virus Protection) | Scans images and repository configuration. Run as the release binary, not through `aquasecurity/trivy-action`. D-030 |
+| OWASP Dependency-Check | 13.1.0 | Apache-2.0 | 9994 lists "OWASP Dependency Check" | Also checked against its GPG signature (key `259A5540...D2D1ED`). Needs Java 11+, present on the runner. Uses the NVD API with a free key held as a repository secret. D-030 |
+| `mcr.microsoft.com/mssql/server:2022-latest` | as above | | | Also scanned (report only); see `security-findings.md` |
 
 ## Front-end
 

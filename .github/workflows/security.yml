@@ -1,0 +1,164 @@
+# REQ-29 (RA-5, SI-2, SA-11): vulnerability scans with saved reports.
+# Runs on every pull request to main, on every push to main, and daily, so newly
+# published vulnerabilities are found even when the code has not changed (RA-5(2)).
+# Findings and what was done about each are in docs/security-findings.md.
+name: Security scans
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 10 * * *" # daily, 10:23 UTC
+  workflow_dispatch:
+
+# Never pull_request_target: pull requests from forks get no secrets.
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Each download is checked against a checksum recorded here when the version
+  # was chosen. See docs/dependencies.md.
+  TRIVY_VERSION: "0.77.0"
+  TRIVY_SHA256: "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+  DC_VERSION: "13.1.0"
+  DC_SHA256: "978733c2db2c55f60638deb2ea35f5dd05873e8417f408493f1e54aa7b4a525d"
+  # The key Dependency-Check's own install instructions name for its releases.
+  DC_SIGNING_KEY: "259A55407DD6C00299E6607EFFDE55BE73A2D1ED"
+  REPORTS: reports
+
+jobs:
+  scan:
+    name: Security scans
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore and publish the app
+        run: |
+          mkdir -p "$REPORTS"
+          dotnet restore
+          dotnet publish src/Caseline.Web -c Release --no-restore -o publish
+
+      # 1. Every package, the test project's included, against the GitHub Advisory Database.
+      - name: NuGet packages with known vulnerabilities
+        run: |
+          dotnet list Caseline.slnx package --vulnerable --include-transitive | tee "$REPORTS/nuget-vulnerable.txt"
+          if grep -q "has the following vulnerable packages" "$REPORTS/nuget-vulnerable.txt"; then
+            echo "::error::A NuGet package has a known vulnerability. See nuget-vulnerable.txt."
+            exit 1
+          fi
+
+      - name: Install Trivy
+        run: |
+          curl -sSfL -o trivy.tar.gz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/trivy"
+          tar -xzf trivy.tar.gz -C "$RUNNER_TEMP/trivy" trivy
+          rm trivy.tar.gz
+          echo "$RUNNER_TEMP/trivy" >> "$GITHUB_PATH"
+
+      - name: Restore the Trivy vulnerability database
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: trivy-db-
+
+      - name: Build the app image
+        run: docker build -t caseline-web:scan .
+
+      # 2. The image that would be deployed: its Ubuntu packages and the .NET runtime.
+      #    Fails on a HIGH or CRITICAL finding that has a fix available.
+      - name: Trivy, app image
+        if: ${{ !cancelled() }}
+        run: |
+          trivy image --quiet --scanners vuln --format json -o "$REPORTS/trivy-app-image.json" caseline-web:scan
+          trivy image --quiet --scanners vuln --format table -o "$REPORTS/trivy-app-image.txt" caseline-web:scan
+          trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 caseline-web:scan
+
+      # 3. The repository: Dockerfile and compose settings, and committed secrets.
+      - name: Trivy, repository configuration and secrets
+        if: ${{ !cancelled() }}
+        run: |
+          skip="--skip-dirs publish --skip-dirs reports"
+          trivy fs --quiet --scanners misconfig,secret $skip --format json -o "$REPORTS/trivy-repo.json" .
+          trivy fs --quiet --scanners misconfig,secret $skip --format table -o "$REPORTS/trivy-repo.txt" .
+          trivy fs --quiet --scanners misconfig,secret $skip --severity HIGH,CRITICAL --exit-code 1 .
+
+      # 4. Microsoft's SQL Server image, used for local runs and tests. Report only:
+      #    only Microsoft can rebuild it. Findings go in docs/security-findings.md.
+      - name: Trivy, SQL Server image (report only)
+        if: ${{ !cancelled() }}
+        run: |
+          trivy image --quiet --scanners vuln --format json -o "$REPORTS/trivy-sqlserver-image.json" \
+            mcr.microsoft.com/mssql/server:2022-latest
+          trivy image --quiet --scanners vuln --format table -o "$REPORTS/trivy-sqlserver-image.txt" \
+            mcr.microsoft.com/mssql/server:2022-latest
+
+      - name: Restore the Dependency-Check NVD data
+        id: dc-cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/dependency-check-data
+          key: dependency-check-nvd-${{ env.DC_VERSION }}-${{ github.run_id }}
+          restore-keys: dependency-check-nvd-${{ env.DC_VERSION }}-
+
+      # 5. OWASP Dependency-Check on the published app, against the NVD.
+      #    Fails on any finding with a CVSS score of 7.0 or more.
+      - name: OWASP Dependency-Check
+        if: ${{ !cancelled() }}
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          if [ -z "$NVD_API_KEY" ]; then
+            echo "::warning::NVD_API_KEY is not set (a fork, or the secret was removed). Dependency-Check was skipped."
+            exit 0
+          fi
+          curl -sSfL -o dc.zip \
+            "https://github.com/dependency-check/DependencyCheck/releases/download/v${DC_VERSION}/dependency-check-${DC_VERSION}-release.zip"
+          curl -sSfL -o dc.zip.asc \
+            "https://github.com/dependency-check/DependencyCheck/releases/download/v${DC_VERSION}/dependency-check-${DC_VERSION}-release.zip.asc"
+          echo "${DC_SHA256}  dc.zip" | sha256sum --check --strict
+          export GNUPGHOME="$RUNNER_TEMP/gnupg" && mkdir -m 700 -p "$GNUPGHOME"
+          gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$DC_SIGNING_KEY"
+          gpg --batch --verify dc.zip.asc dc.zip
+          unzip -q dc.zip -d "$RUNNER_TEMP" && rm dc.zip dc.zip.asc
+          "$RUNNER_TEMP/dependency-check/bin/dependency-check.sh" \
+            --project Caseline \
+            --scan publish \
+            --data ~/dependency-check-data \
+            --nvdApiKey "$NVD_API_KEY" \
+            --disableOssIndex \
+            --format HTML --format JSON \
+            --out "$REPORTS/dependency-check" \
+            --failOnCVSS 7
+
+      - name: Summarise the reports
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/scan_summary.py "$REPORTS" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-reports
+          path: ${{ env.REPORTS }}
+          retention-days: 90
+          if-no-files-found: error
