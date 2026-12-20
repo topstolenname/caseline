@@ -9,7 +9,7 @@ namespace Caseline.Web.Accounts;
 /// Creates staff accounts. Used by the administrator's "create account" page
 /// and by demo seeding, so every account is created the same way.
 /// </summary>
-public class AccountService(UserManager<ApplicationUser> userManager, CaselineDbContext db)
+public class AccountService(UserManager<ApplicationUser> userManager, CaselineDbContext db, TimeProvider clock)
 {
     /// <summary>
     /// Creates an account with exactly one role and MFA switched on. Identity
@@ -35,6 +35,7 @@ public class AccountService(UserManager<ApplicationUser> userManager, CaselineDb
             TwoFactorEnabled = true,
             MfaEnrolled = false,
             LockoutEnabled = true,
+            CreatedAtUtc = clock.GetUtcNow(),
         };
 
         // Join the caller's transaction if there is one (the create-account page

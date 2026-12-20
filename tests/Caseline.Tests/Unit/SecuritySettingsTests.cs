@@ -14,6 +14,7 @@ public class SecuritySettingsTests
         ["Security:RequireMfa"] = "true",
         ["Security:IdleTimeoutMinutes"] = "15",
         ["Security:AuditRetentionDays"] = "365",
+        ["Security:InactiveAccountDays"] = "90",
     };
 
     private static SecuritySettings Load(Dictionary<string, string?> values) =>
@@ -31,6 +32,7 @@ public class SecuritySettingsTests
             Assert.That(settings.RequireMfa, Is.True);
             Assert.That(settings.IdleTimeoutMinutes, Is.EqualTo(15));
             Assert.That(settings.AuditRetentionDays, Is.EqualTo(365));
+            Assert.That(settings.InactiveAccountDays, Is.EqualTo(90));
         });
     }
 
@@ -39,6 +41,7 @@ public class SecuritySettingsTests
     [TestCase("Security:RequireMfa")]
     [TestCase("Security:IdleTimeoutMinutes")]
     [TestCase("Security:AuditRetentionDays")]
+    [TestCase("Security:InactiveAccountDays")]
     public void A_missing_setting_stops_the_app(string key)
     {
         var values = ValidValues();
@@ -70,7 +73,20 @@ public class SecuritySettingsTests
     {
         var ex = Assert.Throws<InvalidOperationException>(() => Load(new Dictionary<string, string?>()));
 
-        Assert.That(ex!.Message.Split('\n').Count(line => line.StartsWith("  - ") && line.EndsWith("is missing.")), Is.EqualTo(5));
+        Assert.That(ex!.Message.Split('\n').Count(line => line.StartsWith("  - ") && line.EndsWith("is missing.")), Is.EqualTo(6));
+    }
+
+    [TestCase("91")]
+    [TestCase("0")]
+    [TestCase("ninety")]
+    [Category("REQ-13")]
+    public void An_inactivity_limit_over_90_days_or_not_a_number_stops_the_app(string value)
+    {
+        var values = ValidValues();
+        values["Security:InactiveAccountDays"] = value;
+
+        var ex = Assert.Throws<InvalidOperationException>(() => Load(values));
+        Assert.That(ex!.Message, Does.Contain("InactiveAccountDays").And.Contain("from 1 to 90"));
     }
 
     [Test]

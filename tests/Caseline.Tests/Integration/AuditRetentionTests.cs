@@ -23,6 +23,7 @@ public class AuditRetentionTests
             RequireMfa = true,
             IdleTimeoutMinutes = 15,
             AuditRetentionDays = 30,
+            InactiveAccountDays = 90,
         };
 
         var ex = Assert.ThrowsAsync<InvalidOperationException>(() => DatabaseCommands.PruneAuditAsync(

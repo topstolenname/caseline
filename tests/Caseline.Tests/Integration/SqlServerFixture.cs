@@ -31,6 +31,7 @@ public class SqlServerFixture
         RequireMfa = true,
         IdleTimeoutMinutes = 15,
         AuditRetentionDays = 365,
+        InactiveAccountDays = 90,
     };
 
     /// <summary>The restricted login the web app uses.</summary>

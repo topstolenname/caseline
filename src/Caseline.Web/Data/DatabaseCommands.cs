@@ -17,16 +17,20 @@ namespace Caseline.Web.Data;
 ///   dotnet Caseline.Web.dll setup-database   create or upgrade the schema, the app's login and the
 ///                                            five roles; with Demo:SeedAccounts=true, also demo accounts
 ///   dotnet Caseline.Web.dll prune-audit      delete audit records older than the retention period
+///   dotnet Caseline.Web.dll disable-inactive-accounts
+///                                            disable accounts unused for Security:InactiveAccountDays;
+///                                            meant to run daily (REQ-13)
 /// </summary>
 public static class DatabaseCommands
 {
     public const string SetupCommand = "setup-database";
     public const string PruneCommand = "prune-audit";
+    public const string DisableInactiveCommand = "disable-inactive-accounts";
 
     /// <summary>The SQL Server login the web app uses.</summary>
     public const string AppLoginName = "caseline_app";
 
-    public static bool IsCommand(string arg) => arg is SetupCommand or PruneCommand;
+    public static bool IsCommand(string arg) => arg is SetupCommand or PruneCommand or DisableInactiveCommand;
 
     public static async Task<int> RunAsync(string command, IConfiguration configuration, SecuritySettings security)
     {
@@ -67,6 +71,13 @@ public static class DatabaseCommands
                 logger.LogInformation("Created {Count} demo accounts.", created);
             }
 
+            return 0;
+        }
+
+        if (command == DisableInactiveCommand)
+        {
+            var disabled = await DisableInactiveAccountsAsync(adminConnection, security, TimeProvider.System.GetUtcNow(), loggerFactory);
+            logger.LogInformation("Disabled {Count} accounts unused for {Days} days.", disabled, security.InactiveAccountDays);
             return 0;
         }
 
@@ -215,11 +226,40 @@ public static class DatabaseCommands
         return deleted;
     }
 
-    private static CaselineDbContext CreateContext(string connectionString, ILoggerFactory loggerFactory)
+    /// <summary>
+    /// Disables every enabled account that has not been active for
+    /// <see cref="SecuritySettings.InactiveAccountDays"/> days (REQ-13, AC-2(3)).
+    /// Each account gets its own audit record saying why, and the run records
+    /// how many accounts it checked. Everything is saved in one transaction.
+    /// Meant to run daily; the sign-in page applies the same rule in between,
+    /// so an account past the limit can never sign in, even if this has not run.
+    /// </summary>
+    public static async Task<int> DisableInactiveAccountsAsync(
+        string adminConnectionString, SecuritySettings security, DateTimeOffset now, ILoggerFactory loggerFactory)
+    {
+        var context = new AuditContext(AuditContext.SystemActor, DisableInactiveCommand, Environment.MachineName);
+        await using var db = CreateContext(adminConnectionString, loggerFactory, context);
+
+        var enabled = await db.Users.Where(u => !u.IsDisabled).ToListAsync();
+        var inactive = enabled.Where(u => u.IsInactive(now, security.InactiveAccountDays)).ToList();
+        foreach (var user in inactive)
+        {
+            InactiveAccounts.Disable(db, user, context, now, security.InactiveAccountDays);
+        }
+
+        db.AuditRecords.Add(AuditRecord.Create(
+            "Account.InactivityCheck", AuditOutcome.Success, context, now,
+            details: $"Checked {enabled.Count} enabled accounts; disabled {inactive.Count} unused for {security.InactiveAccountDays} days."));
+        await db.SaveChangesAsync();
+        return inactive.Count;
+    }
+
+    private static CaselineDbContext CreateContext(
+        string connectionString, ILoggerFactory loggerFactory, AuditContext? context = null)
     {
         var options = new DbContextOptionsBuilder<CaselineDbContext>().UseSqlServer(connectionString).Options;
         return new CaselineDbContext(options, loggerFactory.CreateLogger<CaselineDbContext>(),
-            new FixedAuditContextProvider(new AuditContext(AuditContext.SystemActor, "database-command", Environment.MachineName)),
+            new FixedAuditContextProvider(context ?? new AuditContext(AuditContext.SystemActor, "database-command", Environment.MachineName)),
             TimeProvider.System);
     }
 }

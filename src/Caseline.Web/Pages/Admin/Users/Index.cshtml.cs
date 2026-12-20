@@ -62,6 +62,9 @@ public class IndexModel(
     public Task<IActionResult> OnPostEnableAsync(string id) => ActAsync(id, "Admin.AccountEnabled", "enabled", async user =>
     {
         user.IsDisabled = false;
+        // Restarts the 90-day inactivity count, or the account would be disabled
+        // again at its next sign-in attempt (REQ-13).
+        user.EnabledAtUtc = clock.GetUtcNow();
         return await userManager.UpdateAsync(user);
     });
 

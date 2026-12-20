@@ -19,7 +19,8 @@ public class SignInModel(
     SignInManager<ApplicationUser> signInManager,
     UserManager<ApplicationUser> userManager,
     AuditLog audit,
-    SecuritySettings security) : PageModel
+    SecuritySettings security,
+    SignInRefusals refusals) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = new();
@@ -81,7 +82,7 @@ public class SignInModel(
 
         if (result.IsNotAllowed)
         {
-            await audit.WriteAsync("SignIn.NotAllowed", AuditOutcome.Denied, "User", user.Id, "Account is disabled.");
+            await refusals.RecordAsync(user);
             return Failed();
         }
 

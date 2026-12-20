@@ -616,3 +616,43 @@ so a secret Trivy rates MEDIUM (a JWT, a Slack webhook) would have passed. The
 secret gate now has no severity filter; checked with fake tokens outside the
 repository.
 Each gate was checked to fail on a known finding before relying on it.
+
+## D-031: Disabling accounts unused for 90 days
+
+**Date:** 2026-12-20
+**Decision:**
+- An account is inactive once 90 days (`Security:InactiveAccountDays`, which
+  the app refuses to start with above 90) have passed since the latest of: its
+  creation, its last sign-in, and an administrator re-enabling it.
+- **Two places enforce it.** The `disable-inactive-accounts` command disables
+  every such account, each with its own audit record
+  (`Account.DisabledInactive`) and one record for the run, in one transaction.
+  It is meant to run daily. And the sign-in manager refuses any account past
+  the limit, at the password step and again at the MFA step, so an account
+  cannot sign in in between runs. Whichever step refuses it then disables it
+  and records why, in the same save (`SignInRefusals`, shared by both pages).
+  An account can cross the limit between the two steps; Codex review found
+  that the MFA step at first refused it without disabling it.
+- Disabling also replaces the account's security stamp, which ends any session
+  it still has, and its concurrency stamp, so an edit made from an old copy of
+  the account fails instead of quietly re-enabling it.
+- `CreatedAtUtc` is new. Accounts that existed before the migration get the
+  migration's date, so none is disabled the moment it runs.
+- `EnabledAtUtc` is new. Without it, an administrator could not re-enable an
+  inactive account: the next sign-in attempt would disable it again at once.
+
+**Why:** ENT-201 AC-2(3) item 4: disable accounts "immediately when the
+accounts ... have been inactive for 90 days". A daily job alone would leave up
+to a day's gap; the sign-in check alone would leave inactive accounts showing
+as enabled forever. Together, an inactive account can never be used, and the
+account list is right within a day.
+**Activity means signing in.** Sessions end after 15 minutes idle (REQ-06), so
+nobody stays signed in long enough for the difference to matter.
+**Side effect, accepted:** anyone who types the user name of an account that is
+already past the limit causes it to be disabled, whatever the password. That
+account should already be disabled, so nothing is lost.
+**Limitation:** if every administrator account becomes inactive, none can
+re-enable the others. Recovery then needs the database owner. A real
+deployment would keep a monitored break-glass account.
+**Not done:** the command is not scheduled here. Compose has no scheduler, and
+a real deployment would use its own (cron, Task Scheduler, a Kubernetes CronJob).

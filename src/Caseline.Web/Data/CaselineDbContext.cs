@@ -56,6 +56,9 @@ public class CaselineDbContext(
         {
             user.Property(u => u.DisplayName).HasMaxLength(ApplicationUser.DisplayNameMaxLength);
             user.Property(u => u.UserType).HasConversion<string>().HasMaxLength(20);
+            // Accounts that existed before this column was added count from the
+            // migration date, so none of them is disabled the moment it runs.
+            user.Property(u => u.CreatedAtUtc).HasDefaultValueSql("SYSDATETIMEOFFSET()");
         });
 
         modelBuilder.Entity<AuditRecord>(audit =>

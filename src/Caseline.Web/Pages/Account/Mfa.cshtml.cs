@@ -20,7 +20,8 @@ public class MfaModel(
     UserManager<ApplicationUser> userManager,
     AuditLog audit,
     CaselineDbContext db,
-    TimeProvider clock) : PageModel
+    TimeProvider clock,
+    SignInRefusals refusals) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = new();
@@ -48,7 +49,7 @@ public class MfaModel(
             return RedirectToPage("SignIn", new { expired = true });
         }
 
-        if (user.IsDisabled)
+        if (refusals.IsRefused(user))
         {
             return await RefuseDisabledAsync(user);
         }
@@ -65,8 +66,9 @@ public class MfaModel(
             return RedirectToPage("SignIn", new { expired = true });
         }
 
-        // An account disabled between the two sign-in steps stops here: no setup key, no code check.
-        if (user.IsDisabled)
+        // An account disabled between the two sign-in steps, or one that has just
+        // passed the 90-day limit (REQ-13), stops here: no setup key, no code check.
+        if (refusals.IsRefused(user))
         {
             return await RefuseDisabledAsync(user);
         }
@@ -141,7 +143,7 @@ public class MfaModel(
 
     private async Task<IActionResult> RefuseDisabledAsync(ApplicationUser user)
     {
-        await audit.WriteAsync("SignIn.NotAllowed", AuditOutcome.Denied, "User", user.Id, "Account is disabled.");
+        await refusals.RecordAsync(user);
         await signInManager.SignOutAsync();
         return RedirectToPage("SignIn");
     }
