@@ -1,4 +1,5 @@
 using System.Globalization;
+using Caseline.Domain.Accounts;
 
 namespace Caseline.Web.Configuration;
 
@@ -35,6 +36,9 @@ public sealed class SecuritySettings
     /// <summary>Days an audit record must be kept before it may be pruned (REQ-38).</summary>
     public required int AuditRetentionDays { get; init; }
 
+    /// <summary>Days without use before an account is disabled. REQ-13, ENT-201 AC-2(3): at most 90.</summary>
+    public required int InactiveAccountDays { get; init; }
+
     public static SecuritySettings Load(IConfiguration configuration)
     {
         var section = configuration.GetSection(SectionName);
@@ -47,6 +51,7 @@ public sealed class SecuritySettings
             RequireMfa = ReadRequiredTrue(section, nameof(RequireMfa), errors),
             IdleTimeoutMinutes = ReadInt(section, nameof(IdleTimeoutMinutes), min: 1, max: 15, errors),
             AuditRetentionDays = ReadInt(section, nameof(AuditRetentionDays), min: MinimumAuditRetentionDays, max: 36_500, errors),
+            InactiveAccountDays = ReadInt(section, nameof(InactiveAccountDays), min: 1, max: AccountInactivity.MaximumDays, errors),
         };
 
         if (errors.Count > 0)

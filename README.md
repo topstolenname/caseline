@@ -16,8 +16,8 @@ standard it addresses and the test that proves it.
 **Phase 1 is complete:** the public complaint form, staff sign-in with
 multi-factor authentication, the full case workflow, the audit trail and the
 auditor's screen. Of the 38 requirements in the
-[matrix](docs/traceability.md), 30 are implemented with passing tests, 3 are
-partial (each note says exactly what is missing), and 5 are planned for
+[matrix](docs/traceability.md), 31 are implemented with passing tests, 3 are
+partial (each note says exactly what is missing), and 4 are planned for
 Phase 2 (scanning, guides and similar). Nothing is marked as implemented
 before its test passes. Every pull request runs the full test suite in CI.
 
@@ -58,6 +58,14 @@ reference number to see every step, who took it, from where, and with what
 outcome, or download the search as CSV.
 
 To start again from an empty database: `docker compose down -v`.
+
+**Accounts unused for 90 days are disabled** (REQ-13). An account past the
+limit is refused at its next sign-in attempt and disabled there. To disable
+every such account at once, as a daily scheduled job would in a real
+deployment, run `docker compose run --rm db-setup disable-inactive-accounts`.
+An administrator can re-enable an account, which gives it a fresh 90 days. If
+the demo has sat unused long enough that `admin.demo` itself is disabled, start
+again with `docker compose down -v`.
 
 **`dotnet run` is not the configuration the matrix describes.** The launch
 profiles in `Properties/launchSettings.json` use the Development environment,

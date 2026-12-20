@@ -35,4 +35,16 @@ public class ApplicationUser : IdentityUser
 
     /// <summary>When the session before that started, shown to the user after sign-in (REQ-07).</summary>
     public DateTimeOffset? PreviousSignInAtUtc { get; set; }
+
+    /// <summary>When the account was created. Counts as activity for an account that has never signed in (REQ-13).</summary>
+    public DateTimeOffset CreatedAtUtc { get; set; }
+
+    /// <summary>When an administrator last re-enabled the account. Restarts the inactivity count (REQ-13).</summary>
+    public DateTimeOffset? EnabledAtUtc { get; set; }
+
+    /// <summary>When the account was last active, for the 90-day rule (REQ-13).</summary>
+    public DateTimeOffset LastActiveAt() => AccountInactivity.LastActiveAt(CreatedAtUtc, LastSignInAtUtc, EnabledAtUtc);
+
+    /// <summary>True if the account has not been active for <paramref name="days"/> days (REQ-13).</summary>
+    public bool IsInactive(DateTimeOffset now, int days) => AccountInactivity.IsInactive(LastActiveAt(), now, days);
 }
