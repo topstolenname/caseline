@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  REQ-29: OWASP Dependency-Check false positives, checked one by one on 2026-12-20.
+  Each suppression names the exact package version, so an upgrade brings the
+  finding back for a fresh check. Each one also expires ("until"), forcing a
+  review within a month (RA-5 item 4). Recorded as F-006 in docs/security-findings.md.
+
+  Why they are false positives: the NVD entries for these CVEs list the affected
+  product (azure_identity_sdk) with no version range, and Dependency-Check's name
+  matching attaches that product to several Azure packages. The fixed versions
+  come from Microsoft (MSRC update guide API) and the GitHub Advisory Database.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.4.xsd">
+
+  <suppress until="2027-01-20Z">
+    <notes>CVE-2023-36415 and CVE-2023-36414: MSRC lists "Azure Identity SDK for .NET" fixed in
+      1.10.2 (2023-10-10). Installed: 1.17.1. CVE-2024-35255: GHSA-m5vv-6r4h-3vj9, NuGet
+      Azure.Identity affected below 1.11.4.</notes>
+    <packageUrl>pkg:generic/Azure.Identity@1.17.1</packageUrl>
+    <cve>CVE-2023-36415</cve>
+    <cve>CVE-2023-36414</cve>
+    <cve>CVE-2024-35255</cve>
+  </suppress>
+
+  <suppress until="2027-01-20Z">
+    <notes>Azure.Core is not the Azure Identity SDK. The CVEs name Azure.Identity (fixed in 1.10.2 and
+      1.11.4; see above). Matched only because "azure" appears in the name and the NVD gives no
+      version range.</notes>
+    <packageUrl>pkg:generic/Azure.Core@1.50.0</packageUrl>
+    <cve>CVE-2023-36415</cve>
+    <cve>CVE-2023-36414</cve>
+    <cve>CVE-2024-35255</cve>
+  </suppress>
+
+  <suppress until="2027-01-20Z">
+    <notes>System.ClientModel is not the Azure Identity SDK. CVE-2023-36414/36415: Azure.Identity, fixed
+      in 1.10.2 (MSRC). CVE-2024-29992: GHSA-wvxc-855f-jvrv, Azure.Identity below 1.11.0 only.
+      CVE-2024-35255: Azure.Identity below 1.11.4 and Microsoft.Identity.Client below 4.61.3 only.</notes>
+    <packageUrl>pkg:generic/System.ClientModel@1.8.0</packageUrl>
+    <cve>CVE-2023-36415</cve>
+    <cve>CVE-2023-36414</cve>
+    <cve>CVE-2024-29992</cve>
+    <cve>CVE-2024-35255</cve>
+  </suppress>
+
+  <suppress until="2027-01-20Z">
+    <notes>CVE-2026-109461: GHSA-xcx6-jx8p-x3h5 lists only the npm package @azure/msal-node
+      (5.0.0-beta.0 to below 7.1.0). Not a .NET package. CVE-2024-35255 for
+      Microsoft.Identity.Client is fixed from 4.61.3; installed 4.84.2.</notes>
+    <packageUrl>pkg:generic/Microsoft.Identity.Client@4.84.2</packageUrl>
+    <cve>CVE-2026-109461</cve>
+    <cve>CVE-2024-35255</cve>
+  </suppress>
+
+  <suppress until="2027-01-20Z">
+    <notes>CVE-2026-109461: npm @azure/msal-node only (GHSA-xcx6-jx8p-x3h5). Not a .NET package.</notes>
+    <packageUrl>pkg:generic/Microsoft.Identity.Client.Extensions.Msal@4.78.0</packageUrl>
+    <cve>CVE-2026-109461</cve>
+  </suppress>
+
+</suppressions>

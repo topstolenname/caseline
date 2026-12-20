@@ -53,6 +53,16 @@ Baseline from the first full scan, 2026-12-20.
 | F-004 | App image | 39 MEDIUM and 5 LOW in Ubuntu 24.04 base packages with **no fix published** by Ubuntu yet. Full list in `trivy-app-image.txt` in each run's reports | MEDIUM, LOW | **Monitor.** The daily scan shows when a fix is published; each then becomes a fix like F-003. | 2027-01-20 |
 | F-005 | Repository | DS-0026: the Dockerfile has no `HEALTHCHECK` | LOW | **Accepted.** The runtime image has no `curl` or `wget`, and adding one only for a health check widens the image. A failed start already stops the container (the app fails closed on bad configuration, REQ-36). Revisit if the app is deployed behind an orchestrator. | 2027-01-20 |
 
+## False positives (suppressed)
+
+| ID | Scan | Finding | Evidence | Suppression expires |
+|---|---|---|---|---|
+| F-006 | Dependency-Check | CVE-2023-36415 and CVE-2023-36414 (CVSS 8.8), CVE-2024-35255, CVE-2024-29992 and CVE-2026-109461 (medium), reported against Azure.Identity 1.17.1, Azure.Core 1.50.0, System.ClientModel 1.8.0, Microsoft.Identity.Client 4.84.2 and Microsoft.Identity.Client.Extensions.Msal 4.78.0 | The NVD entry for CVE-2023-36415 lists `azure_identity_sdk` with **no version range**, and Dependency-Check's name matching attaches it to any Azure package. Microsoft's own record (MSRC update guide API) gives "Azure Identity SDK for .NET" fixed in **1.10.2**, for both 2023 CVEs. The GitHub Advisory Database gives Azure.Identity below 1.11.0 (CVE-2024-29992) and below 1.11.4 (CVE-2024-35255), Microsoft.Identity.Client below 4.61.3 (CVE-2024-35255), and npm `@azure/msal-node` only (CVE-2026-109461). Installed versions are newer in every case, and Azure.Core and System.ClientModel are not the Identity SDK. `dotnet list package --vulnerable` reports none of them. | 2027-01-20 |
+
+Suppressions are in `.github/dependency-check-suppressions.xml`. Each names the
+exact package version, so an upgrade brings the finding back for a fresh check,
+and each expires on its review date.
+
 ## Resolved findings
 
 None yet.

@@ -598,6 +598,10 @@ build depend on the network for something that is not a failure.
 - The NVD API key is a repository secret, passed only to the Dependency-Check
   step. Forks get no secrets, and the step is skipped with a warning when the
   key is missing. `pull_request_target` is never used.
+- False positives are suppressed in `.github/dependency-check-suppressions.xml`
+  only after checking the vendor's fixed version, one entry per exact package
+  version, each with an expiry date. The first run's five CVEs against Azure
+  packages were all false positives (F-006 in `security-findings.md`).
 - Dependency-Check's OSS Index analyzer is turned off: it now needs a Sonatype
   account. The NVD and the other scans cover the same packages.
 

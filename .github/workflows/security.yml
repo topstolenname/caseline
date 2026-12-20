@@ -73,8 +73,9 @@ jobs:
           rm trivy.tar.gz
           echo "$RUNNER_TEMP/trivy" >> "$GITHUB_PATH"
 
+      # Restore and save are separate steps so the data is kept even when a scan fails.
       - name: Restore the Trivy vulnerability database
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/trivy
           key: trivy-db-${{ github.run_id }}
@@ -112,9 +113,8 @@ jobs:
             mcr.microsoft.com/mssql/server:2022-latest
 
       - name: Restore the Dependency-Check NVD data
-        id: dc-cache
         if: ${{ !cancelled() }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/dependency-check-data
           key: dependency-check-nvd-${{ env.DC_VERSION }}-${{ github.run_id }}
@@ -123,6 +123,7 @@ jobs:
       # 5. OWASP Dependency-Check on the published app, against the NVD.
       #    Fails on any finding with a CVSS score of 7.0 or more.
       - name: OWASP Dependency-Check
+        id: dc
         if: ${{ !cancelled() }}
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
@@ -140,15 +141,31 @@ jobs:
           gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$DC_SIGNING_KEY"
           gpg --batch --verify dc.zip.asc dc.zip
           unzip -q dc.zip -d "$RUNNER_TEMP" && rm dc.zip dc.zip.asc
+          echo "ran=true" >> "$GITHUB_OUTPUT"   # from here on, NVD data is worth saving
           "$RUNNER_TEMP/dependency-check/bin/dependency-check.sh" \
             --project Caseline \
             --scan publish \
             --data ~/dependency-check-data \
             --nvdApiKey "$NVD_API_KEY" \
             --disableOssIndex \
+            --suppression .github/dependency-check-suppressions.xml \
             --format HTML --format JSON \
             --out "$REPORTS/dependency-check" \
             --failOnCVSS 7
+
+      - name: Save the Trivy vulnerability database
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+
+      - name: Save the Dependency-Check NVD data
+        if: ${{ !cancelled() && steps.dc.outputs.ran == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/dependency-check-data
+          key: dependency-check-nvd-${{ env.DC_VERSION }}-${{ github.run_id }}
 
       - name: Summarise the reports
         if: ${{ !cancelled() }}
