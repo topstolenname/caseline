@@ -40,6 +40,12 @@ best-practice) and Lighthouse 13.9.1 (accessibility category), in Playwright
 "(form post)": a state reached only by submitting a form. Lighthouse reloads
 the URL itself, so these are checked by axe only.
 
+## In CI
+
+Run 50590783734, job "Accessibility", on pull request #11: the same 26 page
+states, all "ok", every Lighthouse score 100, "0 with serious or critical
+findings". Reports kept as the `accessibility-reports-<commit>` artifact.
+
 ## Checks that the check works
 
 1. **The first run checked the wrong page.** The new accessibility statement
