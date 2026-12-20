@@ -132,8 +132,28 @@ public class CaseWorkflowTests
         await using (var db = SqlServerFixture.CreateAdminContext())
         {
             Assert.That(await db.AuditRecords.AnyAsync(a =>
-                a.EventType == "Case.ApproveClosure" && a.Outcome == AuditOutcome.Failure && a.ActorId == both.Id), Is.True);
+                a.EventType == "Case.Closed" && a.Outcome == AuditOutcome.Failure && a.ActorId == both.Id), Is.True,
+                "a refusal uses the same event type as the success record");
         }
+
+        await ActAndReadAsync(_supervisor, caseId, "ApproveClosure");
+        Assert.That((await LoadCaseAsync(caseId)).Status, Is.EqualTo(CaseStatus.Closed));
+    }
+
+    [Test]
+    [Category("REQ-10")]
+    public async Task A_supervisor_who_worked_the_case_through_notes_cannot_approve_its_closure_but_another_supervisor_can()
+    {
+        using var noteWriter = await _app.SignedInBrowserAsync(await _app.CreateAccountAsync(Roles.Supervisor));
+        var caseId = await AssignedCaseAsync(_investigatorAccount.Id);
+        await ActAndReadAsync(_investigator, caseId, "StartReview");
+        await ActAndReadAsync(noteWriter, caseId, "AddNote", new() { ["NoteText"] = "Synthetic note: the finding the closure relies on." });
+        await ActAndReadAsync(_investigator, caseId, "ProposeClosure", new() { ["Disposition"] = "1" });
+
+        var refused = await ActAndReadAsync(noteWriter, caseId, "ApproveClosure");
+
+        Assert.That(refused, Does.Contain("another supervisor must approve"));
+        Assert.That((await LoadCaseAsync(caseId)).Status, Is.EqualTo(CaseStatus.PendingClosure));
 
         await ActAndReadAsync(_supervisor, caseId, "ApproveClosure");
         Assert.That((await LoadCaseAsync(caseId)).Status, Is.EqualTo(CaseStatus.Closed));
@@ -161,12 +181,24 @@ public class CaseWorkflowTests
             a.SubjectId == reference && a.Outcome == AuditOutcome.Denied && a.ActorId == _otherInvestigatorAccount.Id), Is.EqualTo(2));
     }
 
-    [TestCase("Assign", "investigator")]
+    /// <summary>Every handler, posted directly by every case-handling role the roles table does not allow.</summary>
     [TestCase("Route", "investigator")]
-    [TestCase("ApproveClosure", "investigator")]
+    [TestCase("Route", "supervisor")]
+    [TestCase("Assign", "investigator")]
     [TestCase("Assign", "intake")]
-    [TestCase("ApproveClosure", "intake")]
+    [TestCase("StartReview", "intake")]
     [TestCase("StartReview", "supervisor")]
+    [TestCase("RequestResponse", "intake")]
+    [TestCase("RequestResponse", "supervisor")]
+    [TestCase("RecordResponse", "intake")]
+    [TestCase("RecordResponse", "supervisor")]
+    [TestCase("ProposeClosure", "intake")]
+    [TestCase("ProposeClosure", "supervisor")]
+    [TestCase("ApproveClosure", "investigator")]
+    [TestCase("ApproveClosure", "intake")]
+    [TestCase("Return", "investigator")]
+    [TestCase("Return", "intake")]
+    [TestCase("AddNote", "intake")]
     [Category("REQ-09")]
     public async Task Each_role_is_refused_actions_its_role_does_not_allow(string handler, string role)
     {
@@ -178,6 +210,8 @@ public class CaseWorkflowTests
         {
             ["InvestigatorId"] = _otherInvestigatorAccount.Id,
             ["Unit"] = "2",
+            ["Disposition"] = "1",
+            ["NoteText"] = "A synthetic note that must not be saved.",
         });
 
         Assert.That(IsAccessDenied(response), Is.True);
@@ -217,7 +251,16 @@ public class CaseWorkflowTests
 
             var (post, _) = await ActAsync(browser, caseId, "AddNote", new() { ["NoteText"] = "Should not be saved." }, version: "AAAAAAAAAAA=");
             Assert.That(IsAccessDenied(post), Is.True);
+
+            // Staff home is open to every signed-in user, but shows these roles no case information.
+            var (home, homeHtml) = await browser.GetAsync("/Staff");
+            Assert.That(home.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(homeHtml, Does.Not.Contain("Cases by status"), "staff home");
+            Assert.That(homeHtml, Does.Not.Contain(nameof(CaseStatus.PendingClosure)), "staff home");
         }
+
+        var (_, caseWorkerHome) = await _intake.GetAsync("/Staff");
+        Assert.That(caseWorkerHome, Does.Contain("Cases by status"), "case-handling roles still see the counts");
 
         Assert.That((await LoadCaseAsync(caseId)).Notes, Is.Empty);
     }
@@ -279,8 +322,12 @@ public class CaseWorkflowTests
         await ActAsync(_investigator, caseId, "StartReview", version: staleVersion);
         var (_, html) = await _investigator.GetAsync($"/Cases/Details/{caseId}");
 
+        var current = await LoadCaseAsync(caseId);
         Assert.That(html, Does.Contain("Someone else changed this case"));
-        Assert.That((await LoadCaseAsync(caseId)).Status, Is.EqualTo(CaseStatus.Assigned));
+        Assert.That(current.Status, Is.EqualTo(CaseStatus.Assigned));
+        await using var db = SqlServerFixture.CreateAdminContext();
+        Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "Case.ReviewStarted" && a.Outcome == AuditOutcome.Failure
+            && a.SubjectId == current.ReferenceNumber && a.ActorId == _investigatorAccount.Id), Is.True, "the refusal is audited");
     }
 
     [Test]
@@ -295,7 +342,7 @@ public class CaseWorkflowTests
 
         Assert.That(IsAccessDenied(response), Is.True, "the role check comes before input checks");
         await using var db = SqlServerFixture.CreateAdminContext();
-        Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "Case.AddNote" && a.SubjectId == reference
+        Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "Case.NoteAdded" && a.SubjectId == reference
             && a.Outcome == AuditOutcome.Denied && a.ActorId == _otherInvestigatorAccount.Id), Is.True);
     }
 
@@ -336,10 +383,53 @@ public class CaseWorkflowTests
 
         var ex = Assert.ThrowsAsync<DbUpdateException>(() => second.SaveChangesAsync());
 
-        Assert.That(Caseline.Web.Data.SaveConflicts.IsConflict(ex!), Is.True, "CaseWorkflow turns this into a message");
+        Assert.That(Caseline.Web.Data.SaveConflicts.IsConflict(ex!), Is.True, "not logged as an audit failure");
+        Assert.That(Caseline.Web.Data.SaveConflicts.IsDuplicateIn(ex!, Caseline.Web.Cases.CaseWorkflow.CaseComplaintIndex), Is.True,
+            "CaseWorkflow turns this one into a message");
         Assert.That(logger.Entries.Any(e => e.Level == Microsoft.Extensions.Logging.LogLevel.Critical), Is.False);
         await using var check = SqlServerFixture.CreateAdminContext();
         Assert.That(await check.Cases.CountAsync(c => c.ComplaintId == complaintId), Is.EqualTo(1));
+    }
+
+    [Test]
+    [Category("REQ-26")]
+    [Category("REQ-15")]
+    public async Task Opening_a_second_case_for_a_complaint_is_refused_and_audited()
+    {
+        var caseId = await OpenCaseAsync(_public, _intake);
+        var complaintId = (await LoadCaseAsync(caseId)).ComplaintId;
+        string complaintReference;
+        await using (var db = SqlServerFixture.CreateAdminContext())
+        {
+            complaintReference = await db.Complaints.Where(c => c.Id == complaintId).Select(c => c.ReferenceNumber).SingleAsync();
+        }
+
+        var (response, html) = await _intake.PostFormAsync("/Staff", new() { ["Category"] = "1" }, $"/Intake/Complaint/{complaintId}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(WebUtility.HtmlDecode(html), Does.Contain("A case has already been opened for this complaint."));
+        await using var check = SqlServerFixture.CreateAdminContext();
+        Assert.That(await check.Cases.CountAsync(c => c.ComplaintId == complaintId), Is.EqualTo(1));
+        Assert.That(await check.AuditRecords.AnyAsync(a => a.EventType == "Case.Opened" && a.Outcome == AuditOutcome.Failure
+            && a.SubjectId == complaintReference), Is.True);
+    }
+
+    [Test]
+    [Category("REQ-26")]
+    public async Task A_repeated_case_reference_is_not_mistaken_for_a_second_case_on_the_same_complaint()
+    {
+        var existing = await LoadCaseAsync(await OpenCaseAsync(_public, _intake));
+        var otherComplaintId = await ComplaintIdAsync(await FileComplaintAsync(_public, "A synthetic complaint for the reference test."));
+        await using var db = SqlServerFixture.CreateAppContext();
+        var complaint = await db.Complaints.SingleAsync(c => c.Id == otherComplaintId);
+        db.Cases.Add(Case.Open(complaint, existing.ReferenceNumber, CaseCategory.Other, "intake-a", DateTimeOffset.UtcNow));
+        db.AuditRecords.Add(AuditRecord.Create("Case.Opened", AuditOutcome.Success, TestData.Context, DateTimeOffset.UtcNow));
+
+        var ex = Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+
+        Assert.That(Caseline.Web.Data.SaveConflicts.IsDuplicateIn(ex!, Caseline.Web.Cases.CaseWorkflow.CaseComplaintIndex), Is.False,
+            "so the user is not told a case already exists");
+        Assert.That(Caseline.Web.Data.SaveConflicts.IsDuplicateIn(ex!, "IX_Cases_ReferenceNumber"), Is.True);
     }
 
     [Test]
@@ -382,5 +472,36 @@ public class CaseWorkflowTests
 
         Assert.That(deleteCase!.Number, Is.EqualTo(229), "permission denied");
         Assert.That(rewriteHistory!.Number, Is.EqualTo(229), "permission denied");
+    }
+
+    /// <summary>
+    /// Not a control: this pins a known gap (D-013). The app login may update case
+    /// and account rows directly, and such an update writes no audit record. If the
+    /// grants change, in either direction, this test fails and D-013 must be updated.
+    /// </summary>
+    [Test]
+    [Category("REQ-26")]
+    public async Task Known_gap_the_app_login_can_update_case_and_account_rows_without_an_audit_record()
+    {
+        var caseId = await OpenCaseAsync(_public, _intake);
+        var reference = (await LoadCaseAsync(caseId)).ReferenceNumber;
+        int auditBefore;
+        await using (var admin = SqlServerFixture.CreateAdminContext())
+        {
+            auditBefore = await admin.AuditRecords.CountAsync(a => a.SubjectId == reference);
+        }
+
+        await using var db = SqlServerFixture.CreateAppContext();
+        var casesUpdated = await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE dbo.Cases SET Category = Category WHERE Id = {caseId}");
+        var complaintsUpdated = await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE dbo.Complaints SET SubjectName = SubjectName WHERE Id = (SELECT ComplaintId FROM dbo.Cases WHERE Id = {caseId})");
+        var usersUpdated = await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE dbo.AspNetUsers SET DisplayName = DisplayName WHERE Id = {_supervisorAccount.Id}");
+
+        Assert.That((casesUpdated, complaintsUpdated, usersUpdated), Is.EqualTo((1, 1, 1)), "the grant still allows it");
+        await using var check = SqlServerFixture.CreateAdminContext();
+        Assert.That(await check.AuditRecords.CountAsync(a => a.SubjectId == reference), Is.EqualTo(auditBefore),
+            "and nothing was audited");
     }
 }

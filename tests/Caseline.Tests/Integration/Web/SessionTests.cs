@@ -54,4 +54,24 @@ public class SessionTests
         var sessionCookie = response.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("Caseline.Session="));
         Assert.That(sessionCookie, Does.Not.Contain("expires=").IgnoreCase, "no expiry date means the browser drops it on close");
     }
+
+    [Test]
+    public async Task Opening_the_sign_out_address_does_not_claim_the_session_ended_and_the_button_ends_it()
+    {
+        using var app = new CaselineWebFactory();
+        var account = await app.CreateAccountAsync(Roles.Investigator);
+        using var browser = await app.SignedInBrowserAsync(account);
+
+        var (_, typed) = await browser.GetAsync("/Account/SignOut");
+        var (stillIn, _) = await browser.GetAsync("/Staff");
+        Assert.That(typed, Does.Contain("You are still signed in").And.Not.Contain("You have signed out"));
+        Assert.That(stillIn.StatusCode, Is.EqualTo(HttpStatusCode.OK), "a GET signs nobody out");
+
+        var (posted, _) = await browser.PostFormAsync("/Account/SignOut", []);
+        var (_, confirmation) = await browser.GetAsync(posted.Headers.Location!.OriginalString);
+        var (afterwards, _) = await browser.GetAsync("/Staff");
+        Assert.That(confirmation, Does.Contain("You have signed out"));
+        Assert.That(afterwards.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(afterwards.Headers.Location?.AbsolutePath, Is.EqualTo("/Account/SignIn"));
+    }
 }

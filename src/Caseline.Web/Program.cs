@@ -57,7 +57,8 @@ builder.Services.AddRateLimiter(limits =>
     limits.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
         HttpMethods.IsPost(http.Request.Method) && http.GetRouteValue("page") as string == "/Complaints/File"
             ? RateLimitPartition.GetFixedWindowLimiter(
-                "complaint:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+                // No address: the page refuses to save the complaint, so this shared key limits nothing real.
+                "complaint:" + (http.Connection.RemoteIpAddress?.ToString() ?? "no-address"),
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = complaintsPerWindow, Window = TimeSpan.FromMinutes(10) })
             : RateLimitPartition.GetNoLimiter("not-limited"));
     limits.OnRejected = async (rejected, cancel) =>
@@ -164,6 +165,13 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error");
     app.UseHsts();
 }
+else
+{
+    // `dotnet run` uses the Development profile in launchSettings.json. Say so
+    // loudly: the traceability matrix describes the Production configuration
+    // that docker compose runs, not this one.
+    app.Logger.LogWarning(DevelopmentWarning);
+}
 
 // REQ-22: plain HTTP requests are redirected to HTTPS.
 app.UseHttpsRedirection();
@@ -182,4 +190,9 @@ app.Run();
 return 0;
 
 // Lets the test project start the app in memory with WebApplicationFactory.
-public partial class Program { }
+public partial class Program
+{
+    public const string DevelopmentWarning =
+        "Running in the Development environment: the generic error page (REQ-21) and HSTS (REQ-22) are OFF, " +
+        "and exception details are shown to users. Use docker compose (Production) for the configuration the traceability matrix describes.";
+}

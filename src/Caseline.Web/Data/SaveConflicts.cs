@@ -16,4 +16,15 @@ public static class SaveConflicts
     public static bool IsConflict(DbUpdateException ex) =>
         ex is DbUpdateConcurrencyException
         || ex.InnerException is SqlException sql && UniqueViolations.Contains(sql.Number);
+
+    /// <summary>
+    /// True only if the save broke the named unique index. SQL Server names the
+    /// index in the message ("... with unique index 'IX_Cases_ComplaintId' ..."),
+    /// so callers can tell one duplicate from another, such as a repeated
+    /// reference number.
+    /// </summary>
+    public static bool IsDuplicateIn(DbUpdateException ex, string indexName) =>
+        ex.InnerException is SqlException sql
+        && UniqueViolations.Contains(sql.Number)
+        && sql.Message.Contains($"'{indexName}'", StringComparison.Ordinal);
 }

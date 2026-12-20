@@ -60,7 +60,7 @@ they are marked anything other than "Planned".
 |---|---|---|
 | Intake Specialist | read new complaints, create a case and classify it, route it to a unit | assign, work or close cases; read case notes |
 | Investigator | work cases assigned to them (status changes, notes, requests for response), propose closure | see other investigators' cases; approve closure |
-| Supervisor | assign and reassign investigators, add notes, approve or return a proposed closure | approve closure of a case they investigated (REQ-10) |
+| Supervisor | assign and reassign investigators, add notes, approve or return a proposed closure | approve closure of a case they investigated, which includes adding a note to it (REQ-10) |
 | Administrator | manage staff accounts and roles | read or edit complaints and cases, manage the audit log (REQ-11) |
 | Auditor | read, search and export the audit log | change anything; read complaints and cases |
 

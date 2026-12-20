@@ -1,8 +1,20 @@
 @page
 @model SignOutModel
 @{
-    ViewData["Title"] = "Signed out";
+    ViewData["Title"] = Model.StillSignedIn ? "Sign out" : "Signed out";
 }
 
-<h1>You have signed out</h1>
-<p><a asp-page="SignIn">Sign in again</a></p>
+@if (Model.StillSignedIn)
+{
+    @* Reached by typing the address or following a link: nothing has been signed out yet. *@
+    <h1>You are still signed in</h1>
+    <p>Signing out needs the button, so that a link on another site cannot sign you out.</p>
+    <form method="post" class="form">
+        <button type="submit">Sign out</button>
+    </form>
+}
+else
+{
+    <h1>You have signed out</h1>
+    <p><a asp-page="SignIn">Sign in again</a></p>
+}

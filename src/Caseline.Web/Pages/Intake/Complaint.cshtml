@@ -12,10 +12,12 @@
 
 <partial name="_ComplaintDetails" model="Model.Complaint" />
 
+@* Outside the "if", so a refusal is shown even when the complaint already has a case. *@
+<div asp-validation-summary="All" class="error-summary" role="alert"></div>
+
 @if (Model.Complaint.Status == ComplaintStatus.Received)
 {
     <h2>Open a case</h2>
-    <div asp-validation-summary="All" class="error-summary" role="alert"></div>
     <form method="post" class="form" novalidate>
         <div class="field">
             <label asp-for="Category">Category</label>

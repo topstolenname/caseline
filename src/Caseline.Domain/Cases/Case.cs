@@ -189,8 +189,7 @@ public sealed class Case
 
     /// <summary>
     /// A supervisor approves closure (REQ-26: "closing"). REQ-10 (AC-5): the
-    /// approver must not be anyone who investigated the case, meaning anyone it
-    /// was ever assigned to, or who proposed the closure.
+    /// approver must not be anyone who investigated the case; see <see cref="Investigated"/>.
     /// </summary>
     public void ApproveClosure(string actorId, DateTimeOffset now)
     {
@@ -214,12 +213,19 @@ public sealed class Case
         ChangeStatus(CaseStatus.InReview, CaseEventKind.ClosureReturned, actorId, now, "Proposed closure returned for more work.");
     }
 
-    /// <summary>True if this user was ever assigned the case or proposed its closure.</summary>
+    /// <summary>
+    /// True if this user did any of the case's investigative work: was ever
+    /// assigned it, proposed its closure, or added a note to it. A note is data
+    /// input on the case (AC-5 item 1.b.v), so a supervisor who worked the case
+    /// through notes cannot then approve its closure. Assigning, routing and
+    /// returning a closure are supervisory decisions, not investigation, so they
+    /// do not count.
+    /// </summary>
     public bool Investigated(string userId) =>
         userId == AssignedInvestigatorId
         || userId == ClosureProposedById
         || _events.Any(e => e.Kind == CaseEventKind.Assigned && e.SubjectUserId == userId)
-        || _events.Any(e => e.Kind == CaseEventKind.ClosureProposed && e.ActorId == userId);
+        || _events.Any(e => (e.Kind is CaseEventKind.ClosureProposed or CaseEventKind.NoteAdded) && e.ActorId == userId);
 
     private void RequireStatus(string action, params CaseStatus[] allowed)
     {

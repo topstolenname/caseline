@@ -28,7 +28,10 @@ request.
       case's own rules, then the change and its audit record in one save).
       No page changes a case directly.
 - [ ] A new case action is refused for every role the roles table does not
-      allow, and a test posts to it directly as one of those roles.
+      allow, and a test posts to it directly as **each** of those roles.
+- [ ] Every refusal of a case action is audited (Denied for the wrong role,
+      Failure for a broken rule), under the same event type as the action's
+      success record (D-027).
 - [ ] Administrators cannot reach case content or change the audit log.
 - [ ] Any new public page (one that needs no sign-in) is added deliberately to
       the `AllowAnonymous` list in `Program.cs`, and nothing else is.

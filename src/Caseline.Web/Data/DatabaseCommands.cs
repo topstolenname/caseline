@@ -101,19 +101,7 @@ public static class DatabaseCommands
             new SqlParameter("@login", AppLoginName),
             new SqlParameter("@password", appLoginPassword));
 
-        await db.Database.ExecuteSqlRawAsync(
-            $"""
-            IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'{AppLoginName}')
-                CREATE USER [{AppLoginName}] FOR LOGIN [{AppLoginName}];
-            GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::dbo TO [{AppLoginName}];
-            GRANT SELECT, INSERT ON SCHEMA::{CaselineDbContext.AuditSchema} TO [{AppLoginName}];
-            DENY UPDATE, DELETE, ALTER ON SCHEMA::{CaselineDbContext.AuditSchema} TO [{AppLoginName}];
-            -- Complaints and cases are closed, never deleted; history and notes are never changed (REQ-26).
-            DENY DELETE ON OBJECT::dbo.Complaints TO [{AppLoginName}];
-            DENY DELETE ON OBJECT::dbo.Cases TO [{AppLoginName}];
-            DENY UPDATE, DELETE ON OBJECT::dbo.CaseEvents TO [{AppLoginName}];
-            DENY UPDATE, DELETE ON OBJECT::dbo.CaseNotes TO [{AppLoginName}];
-            """);
+        await db.Database.ExecuteSqlRawAsync(AppUserPermissionsSql(AppLoginName));
 
         // The five staff roles. Creating them is audited automatically.
         await using var services = BuildAccountServices(adminConnectionString, loggerFactory, security);
@@ -131,6 +119,30 @@ public static class DatabaseCommands
             }
         }
     }
+
+    /// <summary>
+    /// Creates the database user for a login, if it does not exist, and gives it
+    /// the app's permissions. <paramref name="userName"/> is always one of this
+    /// code's own constants, never user input. The tests use the same SQL to make
+    /// a second login with the same rights, so they never change the app's own.
+    /// <para>
+    /// Note what is <em>not</em> denied: UPDATE on cases, complaints and the
+    /// Identity tables. That is a known gap (D-013).
+    /// </para>
+    /// </summary>
+    public static string AppUserPermissionsSql(string userName) =>
+        $"""
+        IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'{userName}')
+            CREATE USER [{userName}] FOR LOGIN [{userName}];
+        GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::dbo TO [{userName}];
+        GRANT SELECT, INSERT ON SCHEMA::{CaselineDbContext.AuditSchema} TO [{userName}];
+        DENY UPDATE, DELETE, ALTER ON SCHEMA::{CaselineDbContext.AuditSchema} TO [{userName}];
+        -- Complaints and cases are closed, never deleted; history and notes are never changed (REQ-26).
+        DENY DELETE ON OBJECT::dbo.Complaints TO [{userName}];
+        DENY DELETE ON OBJECT::dbo.Cases TO [{userName}];
+        DENY UPDATE, DELETE ON OBJECT::dbo.CaseEvents TO [{userName}];
+        DENY UPDATE, DELETE ON OBJECT::dbo.CaseNotes TO [{userName}];
+        """;
 
     /// <summary>Creates the synthetic demo accounts if no accounts exist yet.</summary>
     public static async Task<int> SeedDemoAccountsAsync(

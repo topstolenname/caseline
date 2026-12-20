@@ -51,21 +51,15 @@ public class AuditTransactionTests
     {
         var reference = ReferenceNumbers.NewComplaintReference();
 
-        // Simulate an audit-logging failure: take away the app's right to insert audit rows.
-        await SqlServerFixture.ExecuteAsAdminAsync("DENY INSERT ON SCHEMA::audit TO caseline_app;");
-        try
+        // Simulate an audit-logging failure with a login that has the app's rights
+        // except inserting audit rows. The shared app login is never changed.
+        await using (var db = SqlServerFixture.CreateNoAuditInsertContext())
         {
-            await using var db = SqlServerFixture.CreateAppContext();
             db.Complaints.Add(TestData.Complaint(reference));
             db.AuditRecords.Add(AuditRecord.Create("Complaint.Submitted", AuditOutcome.Success, TestData.Context,
                 DateTimeOffset.UtcNow, "Complaint", reference));
 
             Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        }
-        finally
-        {
-            await SqlServerFixture.ExecuteAsAdminAsync(
-                "REVOKE INSERT ON SCHEMA::audit FROM caseline_app; GRANT INSERT ON SCHEMA::audit TO caseline_app;");
         }
 
         await using var check = SqlServerFixture.CreateAdminContext();

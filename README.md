@@ -57,6 +57,13 @@ outcome, or download the search as CSV.
 
 To start again from an empty database: `docker compose down -v`.
 
+**`dotnet run` is not the configuration the matrix describes.** The launch
+profiles in `Properties/launchSettings.json` use the Development environment,
+which shows exception details to users and sends no HSTS header (REQ-21,
+REQ-22), and the app logs a warning saying so at startup. Compose runs the
+Production environment, and that is what the traceability matrix and the tests
+describe.
+
 To run the tests you need the .NET 10 SDK, and Docker running, because the
 integration tests start their own SQL Server: `dotnet test`. If a run stops at
 once with "Internal CLR error (0x80131506)", run `dotnet build-server shutdown`

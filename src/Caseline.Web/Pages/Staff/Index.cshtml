@@ -21,13 +21,16 @@
     }
 </p>
 
-<table class="counts">
-    <caption>Cases by status <partial name="_Classification" model="Classifications.CaseStatusCounts" /></caption>
-    <thead><tr><th scope="col">Status</th><th scope="col">Cases</th></tr></thead>
-    <tbody>
-        @foreach (var status in Enum.GetValues<CaseStatus>())
-        {
-            <tr><td>@status</td><td>@Model.StatusCounts.GetValueOrDefault(status)</td></tr>
-        }
-    </tbody>
-</table>
+@if (Model.ShowCaseCounts)
+{
+    <table class="counts">
+        <caption>Cases by status <partial name="_Classification" model="Classifications.CaseStatusCounts" /></caption>
+        <thead><tr><th scope="col">Status</th><th scope="col">Cases</th></tr></thead>
+        <tbody>
+            @foreach (var status in Enum.GetValues<CaseStatus>())
+            {
+                <tr><td>@status</td><td>@Model.StatusCounts.GetValueOrDefault(status)</td></tr>
+            }
+        </tbody>
+    </table>
+}

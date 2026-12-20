@@ -80,42 +80,42 @@ public class DetailsModel(CaseWorkflow workflow, StaffDirectory staff, AuditLog 
     }
 
     public Task<IActionResult> OnPostRouteAsync(int id) =>
-        RunAsync(id, "Route", (roles, _, _) => CaseAccess.CanOpenAndRoute(roles),
+        RunAsync(id, CaseEventKind.Routed, (roles, _, _) => CaseAccess.CanOpenAndRoute(roles),
             (c, user, now) => c.Route(Required(Unit, "Choose a unit from the list."), user, now));
 
     public async Task<IActionResult> OnPostAssignAsync(int id)
     {
         var investigators = await staff.InvestigatorsAsync();
         var chosen = investigators.SingleOrDefault(i => i.Id == InvestigatorId);
-        return await RunAsync(id, "Assign", (roles, _, _) => CaseAccess.CanAssign(roles),
+        return await RunAsync(id, CaseEventKind.Assigned, (roles, _, _) => CaseAccess.CanAssign(roles),
             (c, user, now) => c.Assign(
                 chosen?.Id ?? throw new CaseRuleException("Choose an investigator from the list."),
                 chosen.DisplayName, user, now));
     }
 
     public Task<IActionResult> OnPostStartReviewAsync(int id) =>
-        RunAsync(id, "StartReview", CaseAccess.CanWork, (c, user, now) => c.StartReview(user, now));
+        RunAsync(id, CaseEventKind.ReviewStarted, CaseAccess.CanWork, (c, user, now) => c.StartReview(user, now));
 
     public Task<IActionResult> OnPostRequestResponseAsync(int id) =>
-        RunAsync(id, "RequestResponse", CaseAccess.CanWork, (c, user, now) => c.RequestResponse(user, now));
+        RunAsync(id, CaseEventKind.ResponseRequested, CaseAccess.CanWork, (c, user, now) => c.RequestResponse(user, now));
 
     public Task<IActionResult> OnPostRecordResponseAsync(int id) =>
-        RunAsync(id, "RecordResponse", CaseAccess.CanWork, (c, user, now) => c.RecordResponse(user, now));
+        RunAsync(id, CaseEventKind.ResponseRecorded, CaseAccess.CanWork, (c, user, now) => c.RecordResponse(user, now));
 
     public Task<IActionResult> OnPostProposeClosureAsync(int id) =>
-        RunAsync(id, "ProposeClosure", CaseAccess.CanWork,
+        RunAsync(id, CaseEventKind.ClosureProposed, CaseAccess.CanWork,
             (c, user, now) => c.ProposeClosure(Required(Disposition, "Choose a disposition from the list."), user, now));
 
     public Task<IActionResult> OnPostApproveClosureAsync(int id) =>
-        RunAsync(id, "ApproveClosure", (roles, _, _) => CaseAccess.CanDecideClosure(roles),
+        RunAsync(id, CaseEventKind.Closed, (roles, _, _) => CaseAccess.CanDecideClosure(roles),
             (c, user, now) => c.ApproveClosure(user, now));
 
     public Task<IActionResult> OnPostReturnAsync(int id) =>
-        RunAsync(id, "Return", (roles, _, _) => CaseAccess.CanDecideClosure(roles),
+        RunAsync(id, CaseEventKind.ClosureReturned, (roles, _, _) => CaseAccess.CanDecideClosure(roles),
             (c, user, now) => c.ReturnForMoreWork(user, now));
 
     public Task<IActionResult> OnPostAddNoteAsync(int id) =>
-        RunAsync(id, "AddNote", CaseAccess.CanAddNote, (c, user, now) =>
+        RunAsync(id, CaseEventKind.NoteAdded, CaseAccess.CanAddNote, (c, user, now) =>
         {
             // REQ-20: control characters or over-long text. Checked here, after the role check,
             // so a caller who may not add notes is refused (and audited) whatever they send.
@@ -128,7 +128,7 @@ public class DetailsModel(CaseWorkflow workflow, StaffDirectory staff, AuditLog 
         });
 
     private async Task<IActionResult> RunAsync(
-        int id, string action, Func<IReadOnlyCollection<string>, string, Case, bool> allowed, Action<Case, string, DateTimeOffset> change)
+        int id, CaseEventKind action, Func<IReadOnlyCollection<string>, string, Case, bool> allowed, Action<Case, string, DateTimeOffset> change)
     {
         // Input is checked inside each action, after CaseWorkflow's role check (REQ-09 before REQ-20).
         // A unit or disposition that is not in the list binds as empty, and the action refuses it.
