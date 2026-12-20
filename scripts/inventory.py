@@ -126,7 +126,7 @@ def components_in_use():
             continue
         names |= set(re.findall(r'MsSqlBuilder\("([^"]+)"\)', test_file.read_text()))
     for workflow in (ROOT / ".github" / "workflows").glob("*.yml"):
-        for action, sha in re.findall(r"uses:\s*([\w.-]+/[\w.-]+)@([0-9a-f]{40})", workflow.read_text()):
+        for action, sha in re.findall(r"uses:\s*([\w.-]+/[\w.-]+)(?:/[\w./-]+)?@([0-9a-f]{40})", workflow.read_text()):
             names |= {action, sha[:7]}
         if re.search(r"uses:\s*[^@\s]+@(?![0-9a-f]{40}\b)", workflow.read_text()):
             raise SystemExit(f"{workflow.name}: every action must be pinned to a full commit SHA.")

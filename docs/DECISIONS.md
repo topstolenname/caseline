@@ -573,3 +573,46 @@ SqlClient 6.1.8 (LTS, supported to 2028-08-14) depends on. NUnit 5.0 is out and
 **Rejected:** a commercial licence scanner, which would cost money (CLAUDE.md
 rule 9). Checking nuget.org for newer versions in CI, which would make the
 build depend on the network for something that is not a failure.
+
+## D-030: Security scans: what fails, what is report-only
+
+**Date:** 2026-12-20
+**Decision:**
+- A separate workflow, `security.yml`, runs OWASP Dependency-Check (KITS 9994)
+  and Trivy (KITS 5530) on every pull request, every push to `main`, and daily.
+  NuGet's own vulnerability check (`dotnet list package --vulnerable`) runs too,
+  because it also covers the test packages, which are not published.
+- It fails on: any vulnerable NuGet package; a HIGH or CRITICAL app image
+  finding that has a fix; a HIGH or CRITICAL misconfiguration or any secret in
+  the repository; a Dependency-Check finding scoring CVSS 7.0 or more.
+- Microsoft's SQL Server image is scanned but never fails the run. Caseline
+  cannot change it, and it is used only for local runs and tests. Its findings
+  are tracked in `docs/security-findings.md` like any other.
+- It is **not** a required merge check. Trivy's database and the NVD are
+  outside services; an outage would block every merge. The daily run on `main`
+  makes a new finding visible within a day instead.
+- The scanners are downloaded from their release pages at a pinned version,
+  with the SHA-256 checked, and Dependency-Check's GPG signature verified. Not
+  `aquasecurity/trivy-action`: a pinned binary is one less third-party action
+  with access to the job.
+- The NVD API key is a repository secret, passed only to the Dependency-Check
+  step. Forks get no secrets, and the step is skipped with a warning when the
+  key is missing. `pull_request_target` is never used.
+- False positives are suppressed in `.github/dependency-check-suppressions.xml`
+  only after checking the vendor's fixed version, one entry per exact package
+  version, each with an expiry date. The first run's five CVEs against Azure
+  packages were all false positives (F-006 in `security-findings.md`).
+- Dependency-Check's OSS Index analyzer is turned off: it now needs a Sonatype
+  account. The NVD and the other scans cover the same packages.
+
+**Why:** RA-5 asks for scanning when new vulnerabilities are reported and for
+reports to be analysed; RA-5(2) asks for the vulnerability data to be updated
+daily; SI-2 asks for flaws to be identified, reported and corrected.
+**Found while doing this:** `trivy convert` does not accept `--ignore-unfixed`,
+and with a misconfiguration report it printed "No enabled scanners found",
+so its exit code could not be trusted. The gates run the scan directly instead.
+Codex review found that the repository gate filtered secrets by severity too,
+so a secret Trivy rates MEDIUM (a JWT, a Slack webhook) would have passed. The
+secret gate now has no severity filter; checked with fake tokens outside the
+repository.
+Each gate was checked to fail on a known finding before relying on it.
