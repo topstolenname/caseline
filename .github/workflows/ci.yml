@@ -40,6 +40,11 @@ jobs:
       - name: Restore
         run: dotnet restore
 
+      # REQ-28: the package inventory must match what the projects really use, and
+      # every container image and action must be listed in docs/dependencies.md.
+      - name: Check the dependency inventory
+        run: python3 scripts/inventory.py --check
+
       # Warnings fail the build, so the build stays at zero warnings.
       - name: Build
         run: dotnet build --no-restore -c Release -warnaserror

@@ -1,12 +1,28 @@
 # Dependency inventory
 
 Every third-party component Caseline uses, with its licence and whether the
-KITS report dated 2026-12-11 lists it (REQ-28, CM-10). Licences are taken from
-each package's own metadata. Keep this file up to date whenever a package or
-image is added, removed or upgraded.
+KITS report dated 2026-12-11 lists it (REQ-28, CM-10).
 
-**Status:** started in M0. The full REQ-28 inventory, including transitive
-packages, is Phase 2.
+- **This file** covers the runtime, the packages referenced directly (with why
+  each is used), .NET tools, container images and GitHub Actions.
+- **[`package-inventory.md`](package-inventory.md)** lists every NuGet package,
+  transitive ones included (111 on 2026-12-20). `scripts/inventory.py`
+  generates it from `dotnet list package --include-transitive` and reads each
+  licence from the package's published `.nuspec`. CI fails if it is out of date,
+  or if an image or action used anywhere is missing from this file.
+- **[`support-lifecycle.md`](support-lifecycle.md)** gives each component's
+  vendor end-of-support date (REQ-33).
+
+**KITS and CM-10 item 3.** CM-10 says open-source software "must be approved and
+listed in" KITS. Three packages are named in KITS 8200 (NUnit, Newtonsoft.Json,
+Bouncy Castle), and .NET, SQL Server Developer and GitHub are listed as
+products. The other packages are **not** individually listed: in an agency they
+would each need approval. They are recorded, not approved (D-006, D-029).
+
+**Two packages are not open source:** `Microsoft.Data.SqlClient.SNI.runtime` and
+`Microsoft.Identity.Client.NativeInterop` ship under the Microsoft Software
+License Terms (proprietary, redistributable). Both come in through EF Core's SQL
+Server provider.
 
 ## Runtime and framework
 
@@ -22,10 +38,11 @@ packages, is Phase 2.
 | Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.16 | MIT | Part of ASP.NET Core (8200 lists ASP.NET); not listed as a separate package | Stores Identity accounts with EF Core. D-002 |
 | Microsoft.EntityFrameworkCore.Design | 10.0.16 | MIT | Not listed | Design-time only (`PrivateAssets=all`). Used to generate migrations, not used at run time. D-011 |
 
-EF Core brings in transitive packages, including `Microsoft.Data.SqlClient`,
-`Azure.Identity`, `Microsoft.Identity.Client` and `Newtonsoft.Json`. The last is
-listed in KITS 8200. A full transitive inventory with licences is a Phase 2 item
-(REQ-28).
+EF Core brings in 45 transitive packages, including `Microsoft.Data.SqlClient`
+6.1.8, `Azure.Identity` and `Newtonsoft.Json`. All are in
+[`package-inventory.md`](package-inventory.md). (`Microsoft.Data.SqlClient.SNI.runtime`
+is version 6.0.3: it is the native library that SqlClient 6.1.8 itself depends
+on, not the out-of-support 6.0 driver line.)
 
 ## .NET tools
 
