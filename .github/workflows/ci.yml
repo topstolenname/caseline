@@ -112,7 +112,9 @@ jobs:
 
       - name: Summarise results
         if: ${{ !cancelled() }}
-        run: cat tests/accessibility/reports/summary.md >> "$GITHUB_STEP_SUMMARY" || echo "No summary: the check stopped early." >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          cat tests/accessibility/reports/summary.md >> "$GITHUB_STEP_SUMMARY" \
+            || echo "No summary: the check stopped early." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the reports as evidence
         if: ${{ !cancelled() }}
