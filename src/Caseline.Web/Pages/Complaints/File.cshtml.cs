@@ -78,6 +78,14 @@ public class FileModel(CaselineDbContext db, AuditLog audit, TimeProvider clock)
             return Page();
         }
 
+        // The rate limit counts submissions per client address (D-026). A request with
+        // no address would share one count with every other such request, so it is
+        // refused instead. Kestrel always knows the address of a TCP client.
+        if (HttpContext.Connection.RemoteIpAddress is null)
+        {
+            return BadRequest();
+        }
+
         var complaint = Complaint.Submit(
             ReferenceNumbers.NewComplaintReference(), Input.ComplainantName, Input.ContactEmail, Input.ContactPhone,
             Input.SubjectType!.Value, Input.SubjectName, Input.Narrative, clock.GetUtcNow());

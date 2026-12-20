@@ -152,6 +152,24 @@ public class CaseTests
     }
 
     [Test]
+    [Category("REQ-10")]
+    public void A_supervisor_who_added_a_note_cannot_approve_the_closure_but_another_supervisor_can()
+    {
+        var c = NewCase();
+        c.Route(CaseUnit.ConsumerServices, Intake, Now);
+        c.Assign(Investigator, "Ivy Investigator", Supervisor, Now);
+        c.StartReview(Investigator, Now);
+        c.AddNote("Synthetic note: the decisive finding.", OtherSupervisor, actorIsSupervisor: true, Now);
+        c.ProposeClosure(CaseDisposition.NoViolationFound, Investigator, Now);
+
+        Assert.Throws<CaseRuleException>(() => c.ApproveClosure(OtherSupervisor, Now));
+        Assert.That(c.Status, Is.EqualTo(CaseStatus.PendingClosure));
+
+        c.ApproveClosure(Supervisor, Now);
+        Assert.That(c.Status, Is.EqualTo(CaseStatus.Closed), "assigning the case is not investigating it");
+    }
+
+    [Test]
     [Category("REQ-37")]
     public void History_records_that_a_note_was_added_but_not_what_it_says()
     {

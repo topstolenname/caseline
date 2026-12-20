@@ -185,8 +185,23 @@ other between runs.
    `db-setup` service. The web container never receives the owner's password.
 
 **Why:** If either the code check or the database permissions failed, the other
-would still protect the audit trail. Putting the audit table in its own schema
-keeps the permissions to three short statements.
+would still protect the audit trail itself. Putting the audit table in its own
+schema keeps the permissions to three short statements.
+**Limitation (found in the Phase 1 review):** the database protects the audit
+records, not the rows they describe. `caseline_app` can still `UPDATE` rows in
+`dbo.Cases`, `dbo.Complaints` and the Identity tables (`AspNetUsers` and the
+rest). An `UPDATE` sent straight to the database with that login is not a
+`SaveChanges` call, so it writes no audit record and no case history entry, and
+the history then no longer matches the row. The rule that every change goes
+through `CaseWorkflow` and `SaveChanges` is enforced by the C# code and by
+review (`REVIEW.md` forbids raw SQL writes on cases and accounts), not by the
+database. Anyone holding the app login's password, which is in the web
+container's environment, could make such a change. A test
+(`CaseWorkflowTests.Known_gap_the_app_login_can_update_case_and_account_rows_without_an_audit_record`)
+pins today's grant, so it cannot widen or be closed without someone noticing.
+Closing the gap would mean denying `UPDATE` on those tables and making changes
+through stored procedures that write the audit record themselves; that is not
+planned for Phase 1.
 **Rejected:** an audit table without database-level protection, which leaves
 tampering stopped only by app code. Writing the audit record in a separate
 transaction, which could leave a change with no audit record. Running
@@ -249,6 +264,20 @@ users, with its own identity check.
   own account) are audited **explicitly** by the page that handles them.
 - Case changes (M3) must still add their own audit record. The automatic
   account records cannot stand in for one.
+- **A successful sign-in** saves `SignIn.Succeeded` in the same transaction as
+  the account's new "last used" time: the record is added to the database
+  context before Identity's `UpdateAsync`, which saves both. Identity has
+  already issued the session cookie by then, and a cookie cannot be part of a
+  database transaction, so if that save fails the page signs the user out
+  again before the error is shown. (Before the Phase 1 review these were two
+  saves, and a failed second save left a signed-in user with no
+  `SignIn.Succeeded` record.)
+- **A wrong MFA code** is two saves: Identity raises the failed-attempt counter
+  inside its own sign-in call (audited automatically as `Account.UserModified`,
+  naming `AccessFailedCount`), and the page then writes `SignIn.MfaFailed`. If
+  the second save fails, the user gets the error page and no session; the
+  counter and its automatic record are already saved. Nothing is granted
+  without a record, so this split is accepted.
 
 **Why:** Field names are enough for an auditor to see what changed. Values
 would put secrets into a log that many people can read.
@@ -312,9 +341,14 @@ Identity accepts the same code more than once within its time window.
 gets a redirect to HTTPS, and HTTPS responses carry HSTS with a one-year
 max-age. In compose, a one-off `certs` step creates a self-signed certificate
 with `dotnet dev-certs`, and the app serves `https://localhost:8443`.
-**Why:** This implements REQ-22 in code that a reviewer can test. Evidence:
-`docs/evidence/tls-check-2026-12-18.txt` shows TLS 1.0 and 1.1 refused by the
-server, and 1.2 and 1.3 accepted.
+**Why:** This implements REQ-22 in code that a reviewer can test.
+`TransportAndCookieTests.Kestrel_is_configured_to_accept_only_TLS_1_2_and_1_3`
+reads the HTTPS defaults the running app gave Kestrel, so it fails if the line
+in `Program.cs` is removed. (It replaced a test that only compared the
+`TlsPolicy` constant with itself.) Evidence of a real handshake:
+`docs/evidence/tls-check-2026-12-20.txt`, raw `openssl s_client` output showing
+TLS 1.0 and 1.1 refused by the server and 1.2 and 1.3 accepted. It replaced a
+hand-written summary that could not be checked.
 **Not applicable in a demo:** KITS 5515 also calls for a server certificate
 "available from Entrust". A local demo uses a self-signed certificate, so
 browsers will warn. A real deployment would install a CA-issued certificate.
@@ -327,14 +361,18 @@ browsers will warn. A real deployment would install a CA-issued certificate.
   `/Admin` folder also needs the Administrator role. A user who is signed in
   but in the wrong role gets "Access denied". The check runs on the server for
   GET and POST alike.
-- Each account has exactly one role.
+- The account-creation form gives each account exactly one role, and there is
+  no screen for changing it. Identity itself would accept a second role, and no
+  database constraint stops it: the REQ-10 test adds one directly. So "one role
+  per account" is how accounts are made, not a rule the app enforces, and
+  separation of duties (REQ-10) is written so it does not depend on it (D-024).
 - Accounts are disabled, not deleted, so the audit trail always resolves to a
   person. Disabling an account also changes its security stamp, so its open
   sessions end within a minute.
 
 **Why:** A forgotten page fails safe (REQ-09).
-**Rejected:** deleting accounts. Multiple roles per account, which would make
-separation of duties (REQ-10, REQ-11) harder to reason about.
+**Rejected:** deleting accounts. A screen for giving an account several roles,
+which would make separation of duties (REQ-10, REQ-11) harder to reason about.
 
 ## D-022: Sessions and the "last used" time
 
@@ -364,9 +402,14 @@ administrator, a per-deployment password, or both.
   fictional bureau (`CaseEnums.cs`). They do not describe any real department's
   organisation or process.
 - Separation of duties (REQ-10) is checked by the case itself: whoever was
-  **ever** assigned the case, or proposed its closure, cannot approve it. The
-  rule does not rely on each account having one role (D-021), so it still holds
-  if someone is given two roles.
+  **ever** assigned the case, proposed its closure, or added a note to it,
+  cannot approve it. A note is data input on the case, which is what AC-5 item
+  1.b.v keeps apart from approval, so a supervisor who worked the case through
+  notes counts as having investigated it. Assigning, routing and returning a
+  closure are supervisory decisions and do not count. (Until the Phase 1 review
+  the rule left notes out; that was narrower than REQ-10.) The rule does not
+  rely on each account having one role (D-021), so it still holds if someone is
+  given two roles.
 - Supervisors may add notes, as well as the assigned investigator (KITS 2970:
   "collaboration among case handlers"). Intake sees cases, but not notes, which
   are Confidential and not needed for intake's work.
@@ -380,7 +423,18 @@ administrator, a per-deployment password, or both.
 - If two people open a case for the same complaint at once, the database's
   one-case-per-complaint index refuses the second, and the second person is told
   a case already exists. Conflicts like this are not logged as audit failures
-  (`SaveConflicts`).
+  (`SaveConflicts`). That message is used only when the database names that
+  index (`IX_Cases_ComplaintId`); any other duplicate on the same save, such as
+  a repeated case reference number, reaches the error page instead of being
+  reported as the wrong cause.
+- Every refused case action is audited, opening a case included: Denied when
+  the role may not do it, Failure when a case rule refuses it. A refusal
+  changes nothing, so its record is saved on its own; if that save fails, the
+  user gets the error page, never a refusal without its record.
+- A repeated **complaint** reference number (8 random characters from 31, about
+  850 billion values) is not retried: the save rolls back and the person filing
+  sees the error page. At the volumes this demo handles, that is not worth the
+  extra code.
 - The role check always runs before input checks, so a caller who may not do an
   action is refused and audited as Denied whatever they send.
 - Reference numbers are random (`CJ-` plus 8 characters for complaints, `K-year-`
@@ -414,7 +468,11 @@ case; other control characters get the page's message.
 (`PublicForm:SubmissionsPerTenMinutes`, default 10) using ASP.NET Core's built-in
 rate limiter. Over the limit, the response is 429 with a plain message. The check uses the page
 that routing resolved, not the URL text, so other spellings of the address share
-the limit. A limit outside 1 to 1000 stops the app at startup.
+the limit. A limit outside 1 to 1000 stops the app at startup. A submission
+whose client address is unknown is refused with 400 rather than counted in one
+shared "unknown" bucket, where one such client would use up the allowance of
+all the others. Kestrel always knows a TCP client's address, so in practice
+this only affects the in-memory test server, whose factory supplies an address.
 **Why:** The form needs no sign-in, so without a limit one client could fill the
 intake queue. **Limitation:** behind a proxy or load balancer every client would
 share the proxy's address; the forwarded-address header would then need
@@ -433,6 +491,14 @@ need an outside service.
   event), outcome, person (a staff user name, or an id such as `anonymous`), and
   subject (contains, for reference numbers). Sorts: newest first (default), oldest
   first, by event type, or by person; within a group, records stay in time order.
+- Each case action has **one** event type whatever its outcome: `Case.` plus
+  the history entry it adds when it succeeds (`Case.Opened`, `Case.Assigned`,
+  `Case.NoteAdded`, `Case.Closed` and so on), with the outcome column saying
+  Success, Failure or Denied. A search for `Case.Closed` therefore shows both
+  approved and refused closures. (Before the Phase 1 review, refusals used the
+  page's handler name, such as `Case.ApproveClosure`, and successes the history
+  name.) `Case.View` is the one case event with no success record, because
+  reading a case is not audited.
 - The same search can be downloaded as a CSV report (up to 10,000 records). A cell
   that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so opening the
   report in a spreadsheet cannot run a formula that someone typed into the app.

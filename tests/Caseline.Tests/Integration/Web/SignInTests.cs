@@ -261,4 +261,33 @@ public class SignInTests
         Assert.That(texts, Has.None.Contains(account.Key!));
         Assert.That(texts, Has.None.Contains(account.Key!.ToLowerInvariant()));
     }
+
+    [Test]
+    [Category("REQ-35")]
+    [Category("REQ-15")]
+    public async Task If_the_sign_in_audit_record_cannot_be_written_the_sign_in_does_not_happen()
+    {
+        using var failing = new CaselineWebFactory
+        {
+            ExtraServices = services => services.ConfigureDbContext<Caseline.Web.Data.CaselineDbContext>(
+                o => o.AddInterceptors(new FailingAuditInterceptor("SignIn.Succeeded"))),
+        };
+        var account = await failing.CreateAccountAsync(Roles.Investigator);
+        using var browser = failing.NewBrowser();
+        await browser.SubmitPasswordAsync(account.UserName, account.Password);
+        var (_, mfaPage) = await browser.GetAsync("/Account/Mfa");
+        var key = System.Text.RegularExpressions.Regex.Match(mfaPage, "<code class=\"setup-key\">([a-z0-9 ]+)</code>")
+            .Groups[1].Value.Replace(" ", "").ToUpperInvariant();
+
+        var (mfa, _) = await browser.SubmitCodeAsync(Totp.Code(key, DateTimeOffset.UtcNow));
+        var (staff, _) = await browser.GetAsync("/Staff");
+
+        Assert.That(mfa.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError), "the generic error page");
+        Assert.That(staff.StatusCode, Is.EqualTo(HttpStatusCode.Redirect), "no session was left behind");
+        var user = await failing.LoadUserAsync(account.Id);
+        Assert.That(user.LastSignInAtUtc, Is.Null, "the account update rolled back with the audit record");
+        Assert.That(user.MfaEnrolled, Is.False);
+        await using var db = SqlServerFixture.CreateAdminContext();
+        Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "SignIn.Succeeded" && a.SubjectId == account.Id), Is.False);
+    }
 }

@@ -1,0 +1,208 @@
+# TLS and redirect check against the local compose stack (REQ-22)
+#
+# Raw terminal output, captured on the developer's machine against
+# `docker compose up --build` (web on localhost:8080 and :8443). Replaces the
+# hand-written summary in tls-check-2026-12-18.txt.
+#
+# The certificate is self-signed for local use (D-020), so verification errors
+# are expected. `-cipher DEFAULT:@SECLEVEL=0` lets this OpenSSL client offer
+# TLS 1.0 and 1.1, so their refusal comes from the server: "SSL alert number 70"
+# is the server's protocol_version alert.
+#
+# Edits to the raw output: Session-ID, Master-Key and the session-ticket bytes
+# were removed (they are secrets of the session, not evidence), and the
+# certificate's PEM block was dropped; its SHA-256 fingerprint is printed below.
+# Nothing else was changed. The image was built from the working tree of the
+# phase1-review-fixes branch; at that moment Program.cs and TlsPolicy.cs were
+# unchanged from the commit printed below.
+#
+# To replay: start the stack, then run the commands shown after each "$".
+
+$ date -u
+Sun Dec 20 04:08:13 AM UTC 2026
+$ openssl version -a | head -2
+OpenSSL 4.0.3 29 Sep 2026 (Library: OpenSSL 4.0.3 29 Sep 2026)
+built on: Fri Oct  2 10:25:40 2026 UTC
+$ git rev-parse HEAD   # commit the running image was built from (plus the uncommitted branch work)
+1cfaf881485f8f457d1340764bd9245e80f88ea0
+
+$ curl -sk -o /dev/null -D - http://localhost:8080/Account/SignIn | head -5
+HTTP/1.1 307 Temporary Redirect
+Content-Length: 0
+Date: Sun, 20 Dec 2026 04:08:13 GMT
+Server: Kestrel
+Location: https://localhost:8443/Account/SignIn
+$ curl -sk -o /dev/null -w "%{http_code}\n" https://localhost:8443/Account/SignIn
+200
+
+$ openssl s_client -connect localhost:8443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256 -subject -dates
+sha256 Fingerprint=73:7A:22:31:12:3C:76:AF:4E:DC:AA:D2:EF:34:AF:F8:68:7E:53:D4:AE:10:76:87:A7:BA:C3:15:33:98:1C:A6
+subject=CN=localhost
+notBefore=Dec 18 02:36:49 2026 GMT
+notAfter=Dec 18 02:36:49 2027 GMT
+
+$ openssl s_client -connect localhost:8443 -tls1 -cipher 'DEFAULT:@SECLEVEL=0' </dev/null
+Connecting to 127.0.0.1
+4067E3956E7B0000:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../ssl/record/rec_layer_s3.c:923:SSL alert number 70
+CONNECTED(00000003)
+---
+no peer certificate available
+---
+No client certificate CA names sent
+---
+SSL handshake has read 7 bytes and written 106 bytes
+Verification: OK
+---
+New, (NONE), Cipher is (NONE)
+Protocol: TLSv1
+Secure Renegotiation IS NOT supported
+Compression: NONE
+Expansion: NONE
+No ALPN negotiated
+SSL-Session:
+    Protocol  : TLSv1
+    Cipher    : 0000
+    Session-ID: 
+    Session-ID-ctx: 
+    Master-Key: (removed from the evidence file)
+    PSK identity: None
+    PSK identity hint: None
+    SRP username: None
+    Start Time: 1797739693
+    Timeout   : 7200 (sec)
+    Verify return code: 0 (ok)
+    Extended master secret: no
+---
+ECH: NOT CONFIGURED: -103
+---
+# exit code: 1
+
+$ openssl s_client -connect localhost:8443 -tls1_1 -cipher 'DEFAULT:@SECLEVEL=0' </dev/null
+Connecting to 127.0.0.1
+40672667F9700000:error:0A00042E:SSL routines:ssl3_read_bytes:tlsv1 alert protocol version:../ssl/record/rec_layer_s3.c:923:SSL alert number 70
+CONNECTED(00000003)
+---
+no peer certificate available
+---
+No client certificate CA names sent
+---
+SSL handshake has read 7 bytes and written 109 bytes
+Verification: OK
+---
+New, (NONE), Cipher is (NONE)
+Protocol: TLSv1.1
+Secure Renegotiation IS NOT supported
+Compression: NONE
+Expansion: NONE
+No ALPN negotiated
+SSL-Session:
+    Protocol  : TLSv1.1
+    Cipher    : 0000
+    Session-ID: 
+    Session-ID-ctx: 
+    Master-Key: (removed from the evidence file)
+    PSK identity: None
+    PSK identity hint: None
+    SRP username: None
+    Start Time: 1797739693
+    Timeout   : 7200 (sec)
+    Verify return code: 0 (ok)
+    Extended master secret: no
+---
+ECH: NOT CONFIGURED: -103
+---
+# exit code: 1
+
+$ openssl s_client -connect localhost:8443 -tls1_2 -cipher 'DEFAULT:@SECLEVEL=0' </dev/null
+Connecting to 127.0.0.1
+Can't use SSL_get_servername
+depth=0 CN=localhost
+verify error:num=18:self-signed certificate
+verify return:1
+depth=0 CN=localhost
+verify return:1
+CONNECTED(00000003)
+---
+Certificate chain
+ 0 s:CN=localhost
+   i:CN=localhost
+   a:PKEY: RSA, 2048 (bit); sigalg: sha256WithRSAEncryption
+   v:NotBefore: Dec 18 02:36:49 2026 GMT; NotAfter: Dec 18 02:36:49 2027 GMT
+---
+Server certificate
+---
+No client certificate CA names sent
+Peer signing digest: SHA256
+Peer signature type: rsa_pss_rsae_sha256
+Peer Temp Key: X25519, 253 bits
+---
+SSL handshake has read 1639 bytes and written 292 bytes
+Verification error: self-signed certificate
+---
+New, TLSv1.2, Cipher is ECDHE-RSA-AES256-GCM-SHA384
+Protocol: TLSv1.2
+Server public key is 2048 bit
+Secure Renegotiation IS supported
+Compression: NONE
+Expansion: NONE
+No ALPN negotiated
+SSL-Session:
+    Protocol  : TLSv1.2
+    Cipher    : ECDHE-RSA-AES256-GCM-SHA384
+    Session-ID: (removed)
+    Session-ID-ctx: 
+    Master-Key: (removed from the evidence file)
+    PSK identity: None
+    PSK identity hint: None
+    SRP username: None
+    TLS session ticket lifetime hint: 7200 (seconds)
+    TLS session ticket: (contents removed)
+
+    Start Time: 1797739693
+    Timeout   : 7200 (sec)
+    Verify return code: 18 (self-signed certificate)
+    Extended master secret: yes
+---
+ECH: NOT CONFIGURED: -103
+---
+# exit code: 0
+
+$ openssl s_client -connect localhost:8443 -tls1_3 -cipher 'DEFAULT:@SECLEVEL=0' </dev/null
+Connecting to 127.0.0.1
+Can't use SSL_get_servername
+depth=0 CN=localhost
+verify error:num=18:self-signed certificate
+verify return:1
+depth=0 CN=localhost
+verify return:1
+CONNECTED(00000003)
+---
+Certificate chain
+ 0 s:CN=localhost
+   i:CN=localhost
+   a:PKEY: RSA, 2048 (bit); sigalg: sha256WithRSAEncryption
+   v:NotBefore: Dec 18 02:36:49 2026 GMT; NotAfter: Dec 18 02:36:49 2027 GMT
+---
+Server certificate
+---
+No client certificate CA names sent
+Peer signing digest: SHA256
+Peer signature type: rsa_pss_rsae_sha256
+Peer Temp Key: X25519, 253 bits
+---
+SSL handshake has read 1538 bytes and written 1540 bytes
+Verification error: self-signed certificate
+---
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Protocol: TLSv1.3
+Server public key is 2048 bit
+This TLS version forbids renegotiation.
+Compression: NONE
+Expansion: NONE
+No ALPN negotiated
+Early data was not sent
+Verify return code: 18 (self-signed certificate)
+---
+ECH: NOT CONFIGURED: -103
+---
+# exit code: 0

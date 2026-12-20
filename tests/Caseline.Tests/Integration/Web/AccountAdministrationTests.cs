@@ -233,20 +233,15 @@ public class AccountAdministrationTests
     {
         var target = await _app.CreateAccountAsync(Roles.Investigator);
 
-        await SqlServerFixture.ExecuteAsAdminAsync("DENY INSERT ON SCHEMA::audit TO caseline_app;");
-        try
+        // The same app, connected as a login that may not insert audit rows. The shared app login is never changed.
+        using (var failing = new CaselineWebFactory { AppConnectionString = SqlServerFixture.NoAuditInsertConnectionString })
+        using (var scope = failing.Services.CreateScope())
         {
-            using var scope = _app.Services.CreateScope();
             var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Caseline.Web.Accounts.ApplicationUser>>();
             var user = await users.FindByIdAsync(target.Id);
             user!.IsDisabled = true;
 
             Assert.ThrowsAsync<DbUpdateException>(() => users.UpdateAsync(user));
-        }
-        finally
-        {
-            await SqlServerFixture.ExecuteAsAdminAsync(
-                "REVOKE INSERT ON SCHEMA::audit FROM caseline_app; GRANT INSERT ON SCHEMA::audit TO caseline_app;");
         }
 
         Assert.That((await _app.LoadUserAsync(target.Id)).IsDisabled, Is.False);

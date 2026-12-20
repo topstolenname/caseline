@@ -36,6 +36,15 @@ public class SqlServerFixture
     /// <summary>The restricted login the web app uses.</summary>
     public static string AppConnectionString { get; private set; } = "";
 
+    /// <summary>
+    /// A second login with the app's permissions, except that it may not insert
+    /// audit records. Tests that simulate an audit-write failure use it, so they
+    /// never change the permissions of the login every other test shares.
+    /// </summary>
+    public static string NoAuditInsertConnectionString { get; private set; } = "";
+
+    private const string NoAuditInsertLogin = "caseline_app_no_audit_insert";
+
     [OneTimeSetUp]
     public async Task StartSqlServer()
     {
@@ -55,6 +64,17 @@ public class SqlServerFixture
             UserID = DatabaseCommands.AppLoginName,
             Password = appPassword,
         }.ConnectionString;
+
+        var noAuditPassword = "NoAudit-" + Guid.NewGuid().ToString("N") + "!";
+        await ExecuteAsAdminAsync(
+            $"CREATE LOGIN [{NoAuditInsertLogin}] WITH PASSWORD = '{noAuditPassword}';" +
+            DatabaseCommands.AppUserPermissionsSql(NoAuditInsertLogin) +
+            $"DENY INSERT ON SCHEMA::audit TO [{NoAuditInsertLogin}];");
+        NoAuditInsertConnectionString = new SqlConnectionStringBuilder(AdminConnectionString)
+        {
+            UserID = NoAuditInsertLogin,
+            Password = noAuditPassword,
+        }.ConnectionString;
     }
 
     [OneTimeTearDown]
@@ -71,6 +91,9 @@ public class SqlServerFixture
         CreateContext(AppConnectionString, logger);
 
     public static CaselineDbContext CreateAdminContext() => CreateContext(AdminConnectionString);
+
+    /// <summary>A context like the app's, whose audit inserts the database refuses.</summary>
+    public static CaselineDbContext CreateNoAuditInsertContext() => CreateContext(NoAuditInsertConnectionString);
 
     /// <summary>Runs one SQL statement as the database owner.</summary>
     public static async Task ExecuteAsAdminAsync(string sql)

@@ -21,13 +21,35 @@ public sealed class CaselineWebFactory : WebApplicationFactory<Program>
     /// <summary>All tests share one client address, so the public form's limit is raised unless a test lowers it.</summary>
     public int ComplaintSubmissionLimit { get; init; } = 1000;
 
+    /// <summary>
+    /// The in-memory test server gives requests no client address. Unless this is
+    /// set, every request gets 192.0.2.1 (a documentation address), as Kestrel
+    /// would give a real one.
+    /// </summary>
+    public bool NoClientAddress { get; init; }
+
+    /// <summary>The database login the app uses; a test can swap in one with fewer rights.</summary>
+    public string AppConnectionString { get; init; } = SqlServerFixture.AppConnectionString;
+
+    /// <summary>Extra service changes for one test, such as a database interceptor that simulates a failure.</summary>
+    public Action<IServiceCollection>? ExtraServices { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Production");
-        builder.UseSetting("ConnectionStrings:App", SqlServerFixture.AppConnectionString);
+        builder.UseSetting("ConnectionStrings:App", AppConnectionString);
         builder.UseSetting("https_port", "443");
         builder.UseSetting("PublicForm:SubmissionsPerTenMinutes", ComplaintSubmissionLimit.ToString());
-        builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(Clock);
+            if (!NoClientAddress)
+            {
+                services.AddSingleton<IStartupFilter, TestClientAddress>();
+            }
+
+            ExtraServices?.Invoke(services);
+        });
     }
 
     /// <summary>A browser-like client on https://localhost that keeps cookies and does not follow redirects.</summary>

@@ -7,12 +7,18 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Caseline.Web.Pages.Account;
 
-/// <summary>Sign-out is a POST with an anti-forgery token, so a link on another site cannot trigger it.</summary>
+/// <summary>
+/// Sign-out is a POST with an anti-forgery token, so a link on another site cannot trigger it.
+/// A GET signs nobody out, so it says "signed out" only to someone who has no session.
+/// </summary>
 public class SignOutModel(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager, AuditLog audit)
     : PageModel
 {
+    public bool StillSignedIn { get; private set; }
+
     public void OnGet()
     {
+        StillSignedIn = signInManager.IsSignedIn(User);
     }
 
     public async Task<IActionResult> OnPostAsync()

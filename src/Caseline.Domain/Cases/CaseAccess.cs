@@ -15,6 +15,13 @@ namespace Caseline.Domain.Cases;
 /// </summary>
 public static class CaseAccess
 {
+    /// <summary>
+    /// Intake, investigators and supervisors. Only they see anything about cases,
+    /// including the status counts on staff home (REQ-11).
+    /// </summary>
+    public static bool HandlesCases(IReadOnlyCollection<string> roles) =>
+        roles.Contains(Roles.IntakeSpecialist) || roles.Contains(Roles.Investigator) || roles.Contains(Roles.Supervisor);
+
     public static bool CanReviewComplaints(IReadOnlyCollection<string> roles) =>
         roles.Contains(Roles.IntakeSpecialist);
 

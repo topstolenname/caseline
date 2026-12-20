@@ -1,8 +1,13 @@
 using System.Net;
+using System.Reflection;
 using System.Security.Authentication;
 using Caseline.Domain.Accounts;
 using Caseline.Web.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Caseline.Tests.Integration.Web;
 
@@ -50,11 +55,27 @@ public class TransportAndCookieTests
         Assert.That(response.Headers.GetValues("Strict-Transport-Security").Single(), Does.Contain("max-age=31536000"));
     }
 
+    /// <summary>
+    /// Reads the HTTPS defaults the running app gave Kestrel, so the test fails
+    /// if the line in Program.cs is removed, not only if the constant changes.
+    /// Kestrel keeps those defaults in an internal property, read here by name;
+    /// if a .NET update renames it, this test fails rather than passing silently.
+    /// The handshake itself is in docs/evidence (TLS 1.0 and 1.1 refused).
+    /// </summary>
     [Test]
     [Category("REQ-22")]
-    public void Only_TLS_1_2_and_1_3_are_allowed()
+    public void Kestrel_is_configured_to_accept_only_TLS_1_2_and_1_3()
     {
-        Assert.That(TlsPolicy.AllowedProtocols, Is.EqualTo(SslProtocols.Tls12 | SslProtocols.Tls13));
+        var kestrel = _app.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value;
+        var defaults = typeof(KestrelServerOptions)
+            .GetProperty("HttpsDefaults", BindingFlags.Instance | BindingFlags.NonPublic)?
+            .GetValue(kestrel) as Action<HttpsConnectionAdapterOptions>;
+        Assert.That(defaults, Is.Not.Null, "Kestrel's HTTPS defaults could not be read");
+
+        var https = new HttpsConnectionAdapterOptions();
+        defaults!(https);
+
+        Assert.That(https.SslProtocols, Is.EqualTo(SslProtocols.Tls12 | SslProtocols.Tls13));
     }
 
     [Test]

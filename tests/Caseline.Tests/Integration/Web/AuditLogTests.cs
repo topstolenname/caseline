@@ -34,7 +34,7 @@ public class AuditLogTests
         db.AuditRecords.AddRange(
             AuditRecord.Create("Case.Routed", AuditOutcome.Success, someone, Day.AddDays(2), "Case", _subject, "Routed."),
             AuditRecord.Create("Case.Opened", AuditOutcome.Success, someone, Day, "Case", _subject, "Opened."),
-            AuditRecord.Create("Case.AddNote", AuditOutcome.Denied, TestData.Context, Day.AddDays(3), "Case", _subject, "=HYPERLINK(\"http://example.test\")"),
+            AuditRecord.Create("Case.NoteAdded", AuditOutcome.Denied, TestData.Context, Day.AddDays(3), "Case", _subject, "=HYPERLINK(\"http://example.test\")"),
             AuditRecord.Create("SignIn.Failed", AuditOutcome.Failure, TestData.Context, Day.AddDays(1), "UserName", _subject, "Unknown user name."),
             AuditRecord.Create("Case.Assigned", AuditOutcome.Success, someone, Day.AddDays(4).AddTicks(1234567), "Case", _subject, "Assigned."));
         await db.SaveChangesAsync();
@@ -66,7 +66,7 @@ public class AuditLogTests
         var html = await SearchAsync("");
 
         Assert.That(html, Does.Contain("5 matching records"));
-        Assert.That(EventsIn(html), Is.EqualTo(new[] { "Case.Assigned", "Case.AddNote", "Case.Routed", "SignIn.Failed", "Case.Opened" }));
+        Assert.That(EventsIn(html), Is.EqualTo(new[] { "Case.Assigned", "Case.NoteAdded", "Case.Routed", "SignIn.Failed", "Case.Opened" }));
         Assert.That(html, Does.Contain("classification-confidential"), "the audit log is labelled Confidential (REQ-25)");
     }
 
@@ -77,8 +77,8 @@ public class AuditLogTests
         var oldest = EventsIn(await SearchAsync("Search.Sort=1"));
         var byType = EventsIn(await SearchAsync("Search.Sort=2"));
 
-        Assert.That(oldest, Is.EqualTo(new[] { "Case.Opened", "SignIn.Failed", "Case.Routed", "Case.AddNote", "Case.Assigned" }));
-        Assert.That(byType, Is.EqualTo(new[] { "Case.AddNote", "Case.Assigned", "Case.Opened", "Case.Routed", "SignIn.Failed" }));
+        Assert.That(oldest, Is.EqualTo(new[] { "Case.Opened", "SignIn.Failed", "Case.Routed", "Case.NoteAdded", "Case.Assigned" }));
+        Assert.That(byType, Is.EqualTo(new[] { "Case.Assigned", "Case.NoteAdded", "Case.Opened", "Case.Routed", "SignIn.Failed" }));
     }
 
     [TestCase("Search.EventType=Case.", 4)]

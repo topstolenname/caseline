@@ -103,4 +103,19 @@ public class ComplaintFormTests
         Assert.That(third.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
         Assert.That(text, Does.Contain("Please wait a few minutes"));
     }
+
+    [Test]
+    [Category("REQ-20")]
+    public async Task A_submission_with_no_client_address_is_refused_rather_than_sharing_one_limit()
+    {
+        using var noAddress = new CaselineWebFactory { NoClientAddress = true };
+        using var browser = noAddress.NewBrowser();
+        const string narrative = "A synthetic complaint narrative with no client address 6612.";
+
+        var (response, _) = await browser.PostFormAsync("/Complaints/File", ValidComplaint(narrative));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        await using var db = SqlServerFixture.CreateAdminContext();
+        Assert.That(await db.Complaints.AnyAsync(c => c.Narrative == narrative), Is.False);
+    }
 }

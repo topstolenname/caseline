@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Caseline.Domain.Auditing;
 using Caseline.Web.Accounts;
 using Caseline.Web.Auditing;
+using Caseline.Web.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -18,6 +19,7 @@ public class MfaModel(
     SignInManager<ApplicationUser> signInManager,
     UserManager<ApplicationUser> userManager,
     AuditLog audit,
+    CaselineDbContext db,
     TimeProvider clock) : PageModel
 {
     [BindProperty]
@@ -79,15 +81,7 @@ public class MfaModel(
 
         if (result.Succeeded)
         {
-            var firstEnrolment = !user.MfaEnrolled;
-            user.MfaEnrolled = true;
-            user.PreviousSignInAtUtc = user.LastSignInAtUtc;
-            user.LastSignInAtUtc = clock.GetUtcNow();
-            await userManager.UpdateAsync(user);
-
-            await audit.WriteAsync("SignIn.Succeeded", AuditOutcome.Success, "User", user.Id,
-                firstEnrolment ? "Authenticator app enrolled." : null);
-            return LocalRedirect("/Staff");
+            return await CompleteSignInAsync(user);
         }
 
         if (result.IsLockedOut)
@@ -105,6 +99,44 @@ public class MfaModel(
         await audit.WriteAsync("SignIn.MfaFailed", AuditOutcome.Failure, "User", user.Id, "Wrong MFA code.");
         ErrorMessage = "That code did not match. Wait for a new code in your app and try again.";
         return Page();
+    }
+
+    /// <summary>
+    /// Records the sign-in. The SignIn.Succeeded audit record is added to the
+    /// database context before <c>UpdateAsync</c>, so it is saved in the same
+    /// transaction as the account's new "last used" time (REQ-35). Identity has
+    /// already issued the session cookie, which cannot be part of a transaction,
+    /// so if the save fails the user is signed out again before the error is
+    /// shown: no session is left behind without its audit record.
+    /// </summary>
+    private async Task<IActionResult> CompleteSignInAsync(ApplicationUser user)
+    {
+        var firstEnrolment = !user.MfaEnrolled;
+        user.MfaEnrolled = true;
+        user.PreviousSignInAtUtc = user.LastSignInAtUtc;
+        user.LastSignInAtUtc = clock.GetUtcNow();
+        db.AuditRecords.Add(audit.Create("SignIn.Succeeded", AuditOutcome.Success, "User", user.Id,
+            firstEnrolment ? "Authenticator app enrolled." : null));
+
+        IdentityResult saved;
+        try
+        {
+            saved = await userManager.UpdateAsync(user);
+        }
+        catch
+        {
+            await signInManager.SignOutAsync();
+            throw;
+        }
+
+        if (!saved.Succeeded)
+        {
+            // The account changed under us (for example, it was disabled a moment ago). Nothing was saved.
+            await signInManager.SignOutAsync();
+            throw new InvalidOperationException("The sign-in could not be recorded, so it was not completed.");
+        }
+
+        return LocalRedirect("/Staff");
     }
 
     private async Task<IActionResult> RefuseDisabledAsync(ApplicationUser user)

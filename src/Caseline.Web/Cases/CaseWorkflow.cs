@@ -16,7 +16,15 @@ namespace Caseline.Web.Cases;
 /// separation of duties (REQ-10), and adds a history entry (REQ-26).</item>
 /// <item>Save the change and its audit record in one transaction (REQ-35).</item>
 /// </list>
-/// A refusal at step 1 is audited as Denied. A refusal at step 2 is shown to the user.
+/// A refusal at step 1 is audited as Denied; a refusal at step 2 is audited as
+/// Failure and shown to the user. Both use the same event type as the success
+/// record for that action (for example "Case.Closed"), so one search finds the
+/// completed and the refused attempts alike (D-027).
+/// <para>
+/// A refusal changes nothing, so its audit record is saved on its own. If that
+/// save fails, the exception reaches the user as the error page: a refusal is
+/// never reported without its record.
+/// </para>
 /// </summary>
 public class CaseWorkflow(CaselineDbContext db, AuditLog audit, TimeProvider clock, ILogger<CaseWorkflow> logger)
 {
@@ -35,7 +43,7 @@ public class CaseWorkflow(CaselineDbContext db, AuditLog audit, TimeProvider clo
         var roles = user.Roles();
         if (!CaseAccess.CanOpenAndRoute(roles))
         {
-            await audit.WriteAsync("Case.Open", AuditOutcome.Denied, "Complaint", complaintId.ToString(), "Role may not open cases.");
+            await audit.WriteAsync(EventType(CaseEventKind.Opened), AuditOutcome.Denied, "Complaint", complaintId.ToString(), "Role may not open cases.");
             return WorkflowResult.Forbidden();
         }
 
@@ -56,27 +64,38 @@ public class CaseWorkflow(CaselineDbContext db, AuditLog audit, TimeProvider clo
         }
         catch (CaseRuleException ex)
         {
-            db.ChangeTracker.Clear();
-            return WorkflowResult.Refused(ex.Message);
+            return await RefuseOpenAsync(complaint.ReferenceNumber, ex.Message);
         }
-        catch (DbUpdateException ex) when (SaveConflicts.IsConflict(ex))
+        catch (DbUpdateException ex) when (SaveConflicts.IsDuplicateIn(ex, CaseComplaintIndex))
         {
             // Two people opened a case for the same complaint at once; the database's
-            // one-case-per-complaint index refused the second.
-            db.ChangeTracker.Clear();
+            // one-case-per-complaint index refused the second. Any other duplicate
+            // (such as a reference number) is not this, and reaches the error page.
             logger.LogInformation(ex, "Complaint {ComplaintId} already had a case opened.", complaintId);
-            return WorkflowResult.Refused("A case has already been opened for this complaint.");
+            return await RefuseOpenAsync(complaint.ReferenceNumber, "A case has already been opened for this complaint.");
         }
     }
 
+    /// <summary>The database index that allows one case per complaint.</summary>
+    public const string CaseComplaintIndex = "IX_Cases_ComplaintId";
+
+    private async Task<WorkflowResult> RefuseOpenAsync(string complaintReference, string message)
+    {
+        db.ChangeTracker.Clear();
+        await audit.WriteAsync(EventType(CaseEventKind.Opened), AuditOutcome.Failure, "Complaint", complaintReference, message);
+        return WorkflowResult.Refused(message);
+    }
+
     /// <summary>
-    /// Runs one action on an existing case. <paramref name="allowed"/> is the
-    /// role check for this action; <paramref name="change"/> asks the case to change.
+    /// Runs one action on an existing case. <paramref name="action"/> is the history
+    /// entry the action adds when it succeeds, which also names its audit records.
+    /// <paramref name="allowed"/> is the role check for this action;
+    /// <paramref name="change"/> asks the case to change.
     /// <paramref name="rowVersion"/> is the version the user was looking at, so a
     /// change based on an out-of-date page is refused, not silently applied.
     /// </summary>
     public async Task<WorkflowResult> ChangeAsync(
-        ClaimsPrincipal user, int caseId, byte[]? rowVersion, string action,
+        ClaimsPrincipal user, int caseId, byte[]? rowVersion, CaseEventKind action,
         Func<IReadOnlyCollection<string>, string, Case, bool> allowed,
         Action<Case, string, DateTimeOffset> change)
     {
@@ -90,7 +109,7 @@ public class CaseWorkflow(CaselineDbContext db, AuditLog audit, TimeProvider clo
         var userId = user.Id();
         if (!CaseAccess.CanView(roles, userId, target) || !allowed(roles, userId, target))
         {
-            await audit.WriteAsync($"Case.{action}", AuditOutcome.Denied, "Case", target.ReferenceNumber, "Role may not do this to this case.");
+            await audit.WriteAsync(EventType(action), AuditOutcome.Denied, "Case", target.ReferenceNumber, "Role may not do this to this case.");
             return WorkflowResult.Forbidden();
         }
 
@@ -109,7 +128,7 @@ public class CaseWorkflow(CaselineDbContext db, AuditLog audit, TimeProvider clo
         catch (CaseRuleException ex)
         {
             db.ChangeTracker.Clear();
-            await audit.WriteAsync($"Case.{action}", AuditOutcome.Failure, "Case", target.ReferenceNumber, ex.Message);
+            await audit.WriteAsync(EventType(action), AuditOutcome.Failure, "Case", target.ReferenceNumber, ex.Message);
             return WorkflowResult.Refused(ex.Message);
         }
         catch (DbUpdateException ex) when (SaveConflicts.IsConflict(ex))
@@ -127,8 +146,11 @@ public class CaseWorkflow(CaselineDbContext db, AuditLog audit, TimeProvider clo
     private AuditRecord DescribeForAudit(Case target)
     {
         var latest = target.LastEvent;
-        return audit.Create($"Case.{latest.Kind}", AuditOutcome.Success, "Case", target.ReferenceNumber, latest.Summary);
+        return audit.Create(EventType(latest.Kind), AuditOutcome.Success, "Case", target.ReferenceNumber, latest.Summary);
     }
+
+    /// <summary>The audit event type for a case action, whatever its outcome: "Case." plus the history entry's kind.</summary>
+    public static string EventType(CaseEventKind kind) => $"Case.{kind}";
 }
 
 /// <summary>What happened to a requested case action.</summary>
