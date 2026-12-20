@@ -106,6 +106,43 @@ public class InactiveAccountTests
     }
 
     [Test]
+    public async Task An_account_that_passes_the_limit_between_the_two_steps_is_refused_and_disabled_at_the_MFA_page()
+    {
+        var account = await _app.CreateAccountAsync(Roles.Investigator);
+        await SetDatesAsync(account.Id, created: Now.AddDays(-200), lastSignIn: Now.AddDays(-89));
+        using var browser = _app.NewBrowser();
+        var (password, _) = await browser.SubmitPasswordAsync(account.UserName, account.Password);
+        Assert.That(password.Headers.Location?.OriginalString, Is.EqualTo("/Account/Mfa"));
+
+        await SetDatesAsync(account.Id, created: Now.AddDays(-200), lastSignIn: Now.AddDays(-90));
+        var (page, html) = await browser.GetAsync("/Account/Mfa");
+
+        Assert.That(page.Headers.Location?.OriginalString, Is.EqualTo("/Account/SignIn"));
+        Assert.That(html, Does.Not.Contain("setup-key"), "a never-enrolled account would otherwise be shown its key");
+        Assert.That((await _app.LoadUserAsync(account.Id)).IsDisabled, Is.True);
+        Assert.That(await EventsForAsync(account.Id), Does.Contain(InactiveAccounts.EventType));
+    }
+
+    [Test]
+    public async Task An_account_that_passes_the_limit_between_the_two_steps_is_disabled_when_it_submits_a_code()
+    {
+        var account = await _app.CreateAccountAsync(Roles.Investigator);
+        await SetDatesAsync(account.Id, created: Now.AddDays(-200), lastSignIn: Now.AddDays(-89));
+        using var browser = _app.NewBrowser();
+        await browser.SubmitPasswordAsync(account.UserName, account.Password);
+
+        await SetDatesAsync(account.Id, created: Now.AddDays(-200), lastSignIn: Now.AddDays(-90));
+        // The token comes from the sign-in page so that the MFA page's GET never runs.
+        var (post, _) = await browser.PostFormAsync("/Account/SignIn", new() { ["Input.Code"] = "000000" }, "/Account/Mfa");
+
+        Assert.That(post.Headers.Location?.OriginalString, Is.EqualTo("/Account/SignIn"));
+        Assert.That((await _app.LoadUserAsync(account.Id)).IsDisabled, Is.True);
+        var events = await EventsForAsync(account.Id);
+        Assert.That(events, Does.Contain(InactiveAccounts.EventType));
+        Assert.That(events, Does.Not.Contain("SignIn.MfaFailed"), "refused before the code is checked");
+    }
+
+    [Test]
     public async Task The_daily_command_disables_only_accounts_past_the_limit_and_audits_each_one()
     {
         var old = await _app.CreateAccountAsync(Roles.Investigator);

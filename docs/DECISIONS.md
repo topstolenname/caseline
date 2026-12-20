@@ -629,8 +629,10 @@ Each gate was checked to fail on a known finding before relying on it.
   (`Account.DisabledInactive`) and one record for the run, in one transaction.
   It is meant to run daily. And the sign-in manager refuses any account past
   the limit, at the password step and again at the MFA step, so an account
-  cannot sign in in between runs. The sign-in page then disables it and
-  records why, in the same save.
+  cannot sign in in between runs. Whichever step refuses it then disables it
+  and records why, in the same save (`SignInRefusals`, shared by both pages).
+  An account can cross the limit between the two steps; Codex review found
+  that the MFA step at first refused it without disabling it.
 - Disabling also replaces the account's security stamp, which ends any session
   it still has, and its concurrency stamp, so an edit made from an old copy of
   the account fails instead of quietly re-enabling it.

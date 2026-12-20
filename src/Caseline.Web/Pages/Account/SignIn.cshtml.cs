@@ -4,11 +4,9 @@ using Caseline.Domain.Auditing;
 using Caseline.Web.Accounts;
 using Caseline.Web.Auditing;
 using Caseline.Web.Configuration;
-using Caseline.Web.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
 
 namespace Caseline.Web.Pages.Account;
 
@@ -22,9 +20,7 @@ public class SignInModel(
     UserManager<ApplicationUser> userManager,
     AuditLog audit,
     SecuritySettings security,
-    CaselineDbContext db,
-    IAuditContextProvider auditContext,
-    TimeProvider clock) : PageModel
+    SignInRefusals refusals) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = new();
@@ -86,7 +82,7 @@ public class SignInModel(
 
         if (result.IsNotAllowed)
         {
-            await RefuseAsync(user);
+            await refusals.RecordAsync(user);
             return Failed();
         }
 
@@ -101,37 +97,6 @@ public class SignInModel(
 
         await audit.WriteAsync("SignIn.Failed", AuditOutcome.Failure, "User", user.Id, "Wrong password.");
         return Failed();
-    }
-
-    /// <summary>
-    /// Records a refused sign-in. If the account was refused because it has not
-    /// been used for too long and the daily job has not disabled it yet, it is
-    /// disabled now, in the same save as the audit records (REQ-13, REQ-35).
-    /// The user sees the same message either way.
-    /// </summary>
-    private async Task RefuseAsync(ApplicationUser user)
-    {
-        var now = clock.GetUtcNow();
-        if (user.IsDisabled || !user.IsInactive(now, security.InactiveAccountDays))
-        {
-            await audit.WriteAsync("SignIn.NotAllowed", AuditOutcome.Denied, "User", user.Id, "Account is disabled.");
-            return;
-        }
-
-        InactiveAccounts.Disable(db, user, auditContext.Current, now, security.InactiveAccountDays);
-        db.AuditRecords.Add(audit.Create("SignIn.NotAllowed", AuditOutcome.Denied, "User", user.Id,
-            $"Account unused for {security.InactiveAccountDays} days; disabled now."));
-        try
-        {
-            await db.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // Someone else changed the account first, most likely the daily job
-            // disabling it. Record only the refusal.
-            db.ChangeTracker.Clear();
-            await audit.WriteAsync("SignIn.NotAllowed", AuditOutcome.Denied, "User", user.Id, "Account is disabled.");
-        }
     }
 
     private PageResult Failed()

@@ -39,6 +39,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditContextProvider, HttpAuditContextProvider>();
 builder.Services.AddScoped<AuditLog>();
 builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<SignInRefusals>();
 builder.Services.AddScoped<CaseWorkflow>();
 builder.Services.AddScoped<StaffDirectory>();
 
