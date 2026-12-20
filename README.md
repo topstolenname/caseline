@@ -1,5 +1,7 @@
 # Caseline
 
+[![CI](https://github.com/topstolenname/caseline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/topstolenname/caseline/actions/workflows/ci.yml)
+
 A small, working complaint-to-case web app for a **fictional** insurance
 regulator, the Commonwealth of Juniper Insurance Bureau. It is built to the
 Commonwealth of Kentucky's published IT standards, with a
@@ -14,10 +16,10 @@ standard it addresses and the test that proves it.
 **Phase 1 is complete:** the public complaint form, staff sign-in with
 multi-factor authentication, the full case workflow, the audit trail and the
 auditor's screen. Of the 38 requirements in the
-[matrix](docs/traceability.md), 26 are implemented with passing tests, 3 are
-partial (each note says exactly what is missing), and 9 are planned for
-Phase 2 (CI, scanning, guides and similar). Nothing is marked as implemented
-before its test passes.
+[matrix](docs/traceability.md), 27 are implemented with passing tests, 3 are
+partial (each note says exactly what is missing), and 8 are planned for
+Phase 2 (scanning, guides and similar). Nothing is marked as implemented
+before its test passes. Every pull request runs the full test suite in CI.
 
 | Area | Requirements | Where to look |
 |---|---|---|
@@ -69,6 +71,9 @@ integration tests start their own SQL Server: `dotnet test`. If a run stops at
 once with "Internal CLR error (0x80131506)", run `dotnet build-server shutdown`
 and try again; it has happened occasionally when old build processes were still
 running.
+
+The same suite runs in GitHub Actions on every pull request
+(`.github/workflows/ci.yml`, D-028).
 
 ## What it is
 

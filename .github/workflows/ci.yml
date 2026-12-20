@@ -1,0 +1,67 @@
+# REQ-30 (SA-11, CM-3(2)): every pull request and every push to main builds the
+# app and runs the whole test suite (unit, integration against a real SQL Server
+# in Docker, and the in-memory web tests). The suite is the regression suite: it
+# runs in full every time. Results are kept as an artifact for 90 days, the
+# longest GitHub allows; docs/evidence keeps a dated record of a run.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Read-only token: this workflow never writes to the repository.
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels its older run. Runs on main are
+# never cancelled, so every merge keeps its own complete result.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Actions are pinned to full commit SHAs, so a moved tag cannot change what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      # Warnings fail the build, so the build stays at zero warnings.
+      - name: Build
+        run: dotnet build --no-restore -c Release -warnaserror
+
+      # Testcontainers starts SQL Server 2022 in the runner's Docker.
+      - name: Test
+        run: >
+          dotnet test --no-build -c Release
+          --results-directory TestResults
+          --logger "trx;LogFileName=test-results.trx"
+          --logger "console;verbosity=normal"
+          --collect "XPlat Code Coverage"
+
+      - name: Summarise results
+        if: always()
+        run: python3 .github/scripts/test_summary.py TestResults/test-results.trx >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep results as evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ github.sha }}
+          path: TestResults/
+          retention-days: 90
+          if-no-files-found: error

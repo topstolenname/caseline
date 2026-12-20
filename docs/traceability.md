@@ -55,7 +55,7 @@ anything other than "Planned".
 | REQ-27 | KITS 7025 | | | Planned (Phase 2) | |
 | REQ-28 | CM-10 | | | Planned (Phase 2) | |
 | REQ-29 | RA-5, SI-2, SA-11 | | | Planned (Phase 2) | |
-| REQ-30 | SA-11, CM-3(2) | | | Planned (Phase 2) | |
+| REQ-30 | SA-11, CM-3(2) | `.github/workflows/ci.yml`: every pull request to `main` and every push to `main` builds in Release (warnings as errors) and runs the whole suite, unit, integration against SQL Server in Docker, and web; results uploaded as an artifact for 90 days, with a summary on the run page | Configuration: `.github/workflows/ci.yml`, and the `main` ruleset's required status check; evidence: `docs/evidence/ci-run-2026-12-20.md` (199 of 199 passed) and each pull request's checks | Implemented | The whole suite is the regression suite; nothing is skipped in CI. Artifacts expire after 90 days, so a dated record is kept in `docs/evidence`. SA-11 items 1, 4 and 5 (assessment plan, flaw remediation) are REQ-29. CM-3(2) asks for testing before a change is finalised; the `main` ruleset requires the "Build and test" check and an up-to-date branch before merging. D-028 |
 | REQ-31 | AC-5 (item 1.f), SA-10 | GitHub ruleset "main: pull requests only" (no bypass); `REVIEW.md` | Configuration: repository ruleset on `main` | Partial | PR-only is enforced. Review by someone other than the author is a procedure: the author is the AI agent and the reviewer is the human, and the review is recorded as a PR comment, not an enforced approval. See D-010. |
 | REQ-32 | SA-5 | | | Planned (Phase 2) | |
 | REQ-33 | SA-22 | | | Planned (Phase 2) | |
