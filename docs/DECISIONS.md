@@ -664,10 +664,12 @@ a real deployment would use its own (cron, Task Scheduler, a Kubernetes CronJob)
 - `tests/accessibility/check.mjs` runs axe and Lighthouse, both KITS 7025
   approved products, on every page of the running app. It runs against the
   compose stack, so the pages are checked as deployed (Production, TLS).
-- Playwright drives one Chromium. It signs in as the public and as four demo
-  roles, computing MFA codes from the key on the enrolment page. It checks
-  26 page states, including forms showing their errors, the case page as two
-  different roles, and refusal and error pages. Lighthouse loads each page in a
+- Playwright drives one Chromium. It signs in as the public and as all five
+  demo roles, computing MFA codes from the key on the enrolment page. It
+  checks 31 page states, including forms showing their errors, the case page
+  as intake, supervisor and an assigned investigator (before and during
+  review; Codex review pointed out the investigator was missing at first),
+  and refusal and error pages. Lighthouse loads each page in a
   new tab of the same browser, so it is signed in too. States only reachable
   by a form post are checked by axe alone, because Lighthouse reloads the URL.
 - **What fails:** any axe or Lighthouse finding of serious or critical impact

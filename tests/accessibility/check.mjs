@@ -199,6 +199,8 @@ try {
   await Promise.all([page.waitForURL('**/Cases/Details**'), page.click('main button[type=submit]')]);
   const casePath = new URL(page.url()).pathname + new URL(page.url()).search;
   await check(page, 'Case (intake)');
+  await page.selectOption('[name="Unit"]', { index: 1 });
+  await Promise.all([page.waitForLoadState(), page.click('form[action*="handler=Route"] button[type=submit]')]);
   await page.goto('/Cases');
   await check(page, 'Cases list');
   await page.goto('/Admin/Users');
@@ -207,10 +209,27 @@ try {
   await check(page, 'Sign out');
   await signOut(page, { checkPage: true });
 
-  // A supervisor sees the case with its assignment form.
+  // A supervisor sees the case with its assignment form, and assigns it.
   await signIn(page, 'supervisor.demo');
   await page.goto(casePath);
   await check(page, 'Case (supervisor)');
+  await page.selectOption('[name="InvestigatorId"]', { label: 'Ivan Investigator (demo)' });
+  await Promise.all([page.waitForLoadState(), page.click('form[action*="handler=Assign"] button[type=submit]')]);
+  await signOut(page);
+
+  // The investigator: only their own cases, and the case's working actions.
+  await signIn(page, 'investigator.demo');
+  await check(page, 'Staff home (investigator)');
+  await page.goto('/Cases');
+  await check(page, 'Cases list (investigator)');
+  await page.goto(casePath);
+  await check(page, 'Case (investigator, assigned)');
+  await Promise.all([page.waitForLoadState(), page.click('form[action*="handler=StartReview"] button[type=submit]')]);
+  await page.goto(casePath);
+  await check(page, 'Case (investigator, in review)');
+  await page.click('form[action*="handler=ProposeClosure"] button[type=submit]');
+  await page.waitForLoadState();
+  await check(page, 'Case (investigator), proposing closure with no disposition', { lighthouse: false });
   await signOut(page);
 
   // Account administration.
