@@ -66,7 +66,12 @@ findings". Reports kept as the `accessibility-reports-<commit>` artifact.
 2. **A real fault fails the run.** With the sign-in page's user-name label
    removed: `axe critical: label`, `lighthouse critical: label`, Lighthouse
    93, exit code 1. Restored afterwards.
-3. **Lighthouse was signed in.** For every staff page, its final URL was the
+3. **A page that throws fails the run** (Codex review). The app's error
+   handler shows the generic error page at the same URL, which would itself
+   pass. With the Privacy page made to throw: `"Privacy and security"
+   answered with status 500`. A copy of the script with only the Lighthouse
+   guard also failed on it. Restored afterwards; Privacy answers 200 again.
+4. **Lighthouse was signed in.** For every staff page, its final URL was the
    page requested, not the sign-in page.
 
 Automated checks find only part of real accessibility problems. No manual

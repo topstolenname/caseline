@@ -38,6 +38,12 @@ if (!PASSWORD) {
 
 const results = [];
 
+// The status of the last page the browser loaded. When a page throws, the app's
+// error handler shows the generic error page at the same URL with status 500,
+// and that page would pass in place of the real one.
+let lastPageStatus = null;
+const ERROR_PAGE_HEADING = 'Something went wrong';
+
 /**
  * Runs axe on the page as it is now. Runs Lighthouse too, unless the state
  * cannot be reached again by loading the URL (a form showing its errors after
@@ -52,6 +58,12 @@ async function check(page, name, { lighthouse: runLighthouse = true } = {}) {
   if (new URL(url).pathname === '/Account/SignIn' && !name.startsWith('Sign in')) {
     throw new Error(`"${name}" was redirected to the sign-in page: ${url}`);
   }
+  if (lastPageStatus >= 400) {
+    throw new Error(`"${name}" answered with status ${lastPageStatus}: ${url}`);
+  }
+  if (name !== 'Error page' && (await page.locator('h1').first().textContent()) === ERROR_PAGE_HEADING) {
+    throw new Error(`"${name}" shows the error page: ${url}`);
+  }
 
   const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   await writeFile(join(REPORTS, `${slug}.axe.json`), JSON.stringify(axe, null, 2));
@@ -65,6 +77,7 @@ async function check(page, name, { lighthouse: runLighthouse = true } = {}) {
       port: DEBUG_PORT,
       output: ['html', 'json'],
       onlyCategories: ['accessibility'],
+      onlyAudits: ['http-status-code'], // added to the category's audits: did Lighthouse get the page or an error?
       disableStorageReset: true, // keep the session cookie
       formFactor: 'desktop',
       screenEmulation: { disabled: true },
@@ -75,6 +88,12 @@ async function check(page, name, { lighthouse: runLighthouse = true } = {}) {
     await writeFile(join(REPORTS, `${slug}.lighthouse.json`), run.report[1]);
     if (run.lhr.finalDisplayedUrl !== url) {
       throw new Error(`Lighthouse checked ${run.lhr.finalDisplayedUrl}, not ${url}: was its tab signed out?`);
+    }
+    // With an error status Lighthouse records a runtime error instead of running its audits.
+    const status = run.lhr.audits['http-status-code'];
+    if (run.lhr.runtimeError || status?.score !== 1) {
+      throw new Error(`Lighthouse did not get the page at ${url}: `
+        + `${run.lhr.runtimeError?.message ?? status?.displayValue ?? 'no status audit'}`);
     }
     const category = run.lhr.categories.accessibility;
     score = Math.round(category.score * 100);
@@ -150,6 +169,11 @@ const browser = await chromium.launchPersistentContext(profile, {
   args: [`--remote-debugging-port=${DEBUG_PORT}`, '--ignore-certificate-errors'],
 });
 const page = browser.pages()[0] ?? await browser.newPage();
+page.on('response', (response) => {
+  if (response.request().isNavigationRequest() && response.frame() === page.mainFrame()) {
+    lastPageStatus = response.status();
+  }
+});
 
 try {
   // A member of the public.

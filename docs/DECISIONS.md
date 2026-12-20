@@ -676,9 +676,15 @@ a real deployment would use its own (cron, Task Scheduler, a Kubernetes CronJob)
   (the requirement's "zero serious issues"). Every finding at every impact is
   in the saved reports.
 - **Guards against checking the wrong page:** the run fails if a page lands on
-  the sign-in page, or if Lighthouse ends anywhere but the requested URL. The
-  first version would otherwise have passed while checking the sign-in page in
-  place of the new accessibility statement, which wrongly needed a sign-in.
+  the sign-in page; if the browser's page load answered 400 or above; if a
+  page shows the error page's heading; if Lighthouse ends anywhere but the
+  requested URL; or if Lighthouse's `http-status-code` audit fails. Without
+  them, the generic error page (shown at the same URL when a page throws) or
+  the sign-in page would pass in place of the real page. The first version did
+  exactly that for the new accessibility statement, which wrongly needed a
+  sign-in. Codex review pointed out the error-page case. Checked: with the
+  Privacy page made to throw, the run failed on the status (500), and a copy
+  with only the Lighthouse guard failed on that too.
 - **Proof the gate fails:** with the sign-in page's user-name label removed,
   axe and Lighthouse both reported it critical and the run failed.
 - An accessibility statement at `/Accessibility`, linked from every page's
