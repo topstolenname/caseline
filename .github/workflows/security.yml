@@ -100,7 +100,10 @@ jobs:
           skip="--skip-dirs publish --skip-dirs reports"
           trivy fs --quiet --scanners misconfig,secret $skip --format json -o "$REPORTS/trivy-repo.json" .
           trivy fs --quiet --scanners misconfig,secret $skip --format table -o "$REPORTS/trivy-repo.txt" .
-          trivy fs --quiet --scanners misconfig,secret $skip --severity HIGH,CRITICAL --exit-code 1 .
+          # Two gates: misconfigurations at HIGH or above, secrets at any severity
+          # (Trivy rates some secrets, such as JWTs and webhooks, only MEDIUM).
+          trivy fs --quiet --scanners misconfig $skip --severity HIGH,CRITICAL --exit-code 1 .
+          trivy fs --quiet --scanners secret $skip --exit-code 1 .
 
       # 4. Microsoft's SQL Server image, used for local runs and tests. Report only:
       #    only Microsoft can rebuild it. Findings go in docs/security-findings.md.

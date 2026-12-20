@@ -611,4 +611,8 @@ daily; SI-2 asks for flaws to be identified, reported and corrected.
 **Found while doing this:** `trivy convert` does not accept `--ignore-unfixed`,
 and with a misconfiguration report it printed "No enabled scanners found",
 so its exit code could not be trusted. The gates run the scan directly instead.
+Codex review found that the repository gate filtered secrets by severity too,
+so a secret Trivy rates MEDIUM (a JWT, a Slack webhook) would have passed. The
+secret gate now has no severity filter; checked with fake tokens outside the
+repository.
 Each gate was checked to fail on a known finding before relying on it.
