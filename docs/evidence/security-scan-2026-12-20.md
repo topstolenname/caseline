@@ -39,4 +39,9 @@ from cache.
   Server image's 22 HIGH are F-001 and F-002 (4 glibc packages, and 6 Go CVEs
   in 3 binaries).
 
+## Run 3: 50586485785 (passed)
+
+Commit `f6c33e5`, with the Broker suppression added. Dependency-Check: 0
+findings at any severity. Every other scan is unchanged from run 2.
+
 This product uses the NVD API but is not endorsed or certified by the NVD.
