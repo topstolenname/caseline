@@ -10,7 +10,12 @@ except (OSError, ET.ParseError) as error:
     print(f"## Test results\n\nNo results file could be read ({error}). The test step did not finish.")
     sys.exit(0)
 
-counters = root.find("t:ResultSummary/t:Counters", NS).attrib
+summary = root.find("t:ResultSummary/t:Counters", NS)
+if summary is None:
+    print("## Test results\n\nThe results file has no totals: the test run stopped before it finished.")
+    sys.exit(0)
+
+counters = summary.attrib
 print("## Test results\n")
 print("| Total | Passed | Failed | Not run |")
 print("|---|---|---|---|")

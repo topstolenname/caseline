@@ -16,9 +16,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same pull request cancels its older run. Runs on main are
+# never cancelled, so every merge keeps its own complete result.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:

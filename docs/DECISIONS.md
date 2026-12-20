@@ -527,8 +527,12 @@ the records and reporting findings) is the auditor's job, not the app's.
 - The workflow's token is read-only, checkout does not keep credentials, and
   every action is pinned to a full commit SHA.
 - The check is required before merging to `main` (CM-3(2): changes are tested
-  and validated "before finalizing the implementation"). It is added to the
-  existing `main` ruleset once it has run once.
+  and validated "before finalizing the implementation"). The `main` ruleset
+  requires the "Build and test" check from GitHub Actions (so no other app can
+  report a check of the same name) and requires the branch to be up to date
+  with `main`, so what merges is what was tested. There is no bypass.
+- A newer push to a pull request cancels its older run; runs on `main` are
+  never cancelled, so each merge keeps a complete result.
 
 **Why:** SA-11 item 2 asks for "integration, system, regression testing" at a
 set frequency, and item 3 for "evidence of the execution". Running on every
