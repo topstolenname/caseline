@@ -17,7 +17,9 @@ namespace Caseline.Web.Pages.Audit;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class IndexModel(CaselineDbContext db, AuditLog audit, TimeProvider clock) : PageModel
 {
-    [BindProperty(SupportsGet = true)]
+    // The explicit name stops the binder falling back to unprefixed values, where
+    // Search.Page would pick up the "page" route value ("/Audit/Index").
+    [BindProperty(Name = "Search", SupportsGet = true)]
     public AuditSearch Search { get; set; } = new();
 
     public List<AuditRecord> Results { get; private set; } = [];

@@ -72,6 +72,19 @@ public class AuditLogTests
 
     [Test]
     [Category("REQ-18")]
+    public async Task The_audit_log_link_with_no_search_shows_records_and_no_error()
+    {
+        var (response, html) = await _auditor.GetAsync("/Audit");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(html, Does.Not.Contain("is not valid for"));
+        Assert.That(html, Does.Contain("validation-summary-valid"), "the class site.css uses to hide the empty error box");
+        Assert.That(html, Does.Contain("matching records. Page 1 of"));
+        Assert.That(EventsIn(html), Is.Not.Empty);
+    }
+
+    [Test]
+    [Category("REQ-18")]
     public async Task An_auditor_can_sort_oldest_first_or_by_event_type()
     {
         var oldest = EventsIn(await SearchAsync("Search.Sort=1"));
