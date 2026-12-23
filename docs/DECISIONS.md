@@ -756,6 +756,9 @@ whatever was stored, so they now decrypt first and then look.
 - There is one key and no way to rotate it. KITS 5100 asks for a full key life
   cycle. A real deployment would hold the key in a vault and would need
   rotation, backup and recovery. The `v1:` prefix leaves room for a second key.
+- The upgrade cannot be undone. Rolling the migration back is refused, because
+  the older version could not read the data; the way back is a backup taken
+  before the upgrade. Raised by Codex review.
 - No FIPS 140 validation is claimed.
 - The app holds the key, so this does not protect against someone who controls
   the running app.
