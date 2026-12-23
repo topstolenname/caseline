@@ -58,7 +58,7 @@ public class SqlServerFixture
         }.ConnectionString;
 
         var appPassword = "App-" + Guid.NewGuid().ToString("N") + "!";
-        await DatabaseCommands.SetupAsync(AdminConnectionString, appPassword, NullLoggerFactory.Instance, Settings);
+        await DatabaseCommands.SetupAsync(AdminConnectionString, appPassword, NullLoggerFactory.Instance, Settings, TestKey.Cipher);
 
         AppConnectionString = new SqlConnectionStringBuilder(AdminConnectionString)
         {
@@ -109,5 +109,5 @@ public class SqlServerFixture
         new(new DbContextOptionsBuilder<CaselineDbContext>().UseSqlServer(connectionString).Options,
             logger ?? NullLogger<CaselineDbContext>.Instance,
             new FixedAuditContextProvider(new AuditContext("test-runner", "/tests", "192.0.2.1")),
-            TimeProvider.System);
+            TimeProvider.System, TestKey.Cipher);
 }

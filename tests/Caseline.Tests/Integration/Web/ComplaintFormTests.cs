@@ -116,6 +116,8 @@ public class ComplaintFormTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         await using var db = SqlServerFixture.CreateAdminContext();
-        Assert.That(await db.Complaints.AnyAsync(c => c.Narrative == narrative), Is.False);
+        // Narratives are encrypted (REQ-24), so they are compared here, after decryption, not in SQL.
+        var narratives = await db.Complaints.Select(c => c.Narrative).ToListAsync();
+        Assert.That(narratives, Has.None.EqualTo(narrative));
     }
 }

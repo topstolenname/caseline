@@ -29,6 +29,8 @@ services:
     environment:
       ConnectionStrings__Admin: "Server=db;Database=Caseline;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
       Database__AppLoginPassword: ${CASELINE_APP_DB_PASSWORD:?Set CASELINE_APP_DB_PASSWORD in .env (copy .env.example)}
+      # Encrypts Confidential columns (REQ-24). The web app needs the same key.
+      Encryption__FieldKey: ${CASELINE_FIELD_KEY:?Set CASELINE_FIELD_KEY in .env (see .env.example)}
       # Synthetic demo accounts (REQ-34). Remove these two lines for an empty system.
       Demo__SeedAccounts: "true"
       Demo__Password: ${CASELINE_DEMO_PASSWORD:?Set CASELINE_DEMO_PASSWORD in .env (copy .env.example)}
@@ -54,6 +56,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__App: "Server=db;Database=Caseline;User Id=caseline_app;Password=${CASELINE_APP_DB_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+      Encryption__FieldKey: ${CASELINE_FIELD_KEY:?Set CASELINE_FIELD_KEY in .env (see .env.example)}
       ASPNETCORE_Kestrel__Certificates__Default__Path: /https/caseline.pfx
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${CASELINE_CERT_PASSWORD}
     volumes:

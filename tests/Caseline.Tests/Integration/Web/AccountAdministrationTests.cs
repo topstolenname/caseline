@@ -256,8 +256,9 @@ public class AccountAdministrationTests
         await using var db = SqlServerFixture.CreateAdminContext();
         var user = await db.Users.SingleAsync(u => u.Id == target.Id);
         var token = await db.UserTokens.SingleAsync(t => t.UserId == target.Id);
-        var details = await db.AuditRecords.Where(a => a.SubjectId == target.Id).Select(a => a.Details ?? "").ToListAsync();
+        var details = await db.AuditRecords.Where(a => a.SubjectId == target.Id && a.Details != null).Select(a => a.Details!).ToListAsync();
 
+        Assert.That(details, Has.Some.StartsWith("Token="), "the details were decrypted, so the checks below mean something");
         Assert.That(details, Has.None.Contains(user.PasswordHash!));
         Assert.That(details, Has.None.Contains(user.SecurityStamp!));
         Assert.That(details, Has.None.Contains(token.Value!));

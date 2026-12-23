@@ -210,7 +210,10 @@ public class SignInTests
         await browser.SubmitPasswordAsync(typed, "anything-at-all");
 
         await using var db = SqlServerFixture.CreateAdminContext();
-        Assert.That(await db.AuditRecords.AnyAsync(a => a.SubjectId == typed || a.Details!.Contains(typed)), Is.False);
+        // Details are encrypted (REQ-24), so they are checked here, after decryption, not in SQL.
+        var texts = await db.AuditRecords.Select(a => new { a.SubjectId, a.Details }).ToListAsync();
+        Assert.That(texts, Is.Not.Empty);
+        Assert.That(texts.Any(a => a.SubjectId == typed || a.Details?.Contains(typed, StringComparison.OrdinalIgnoreCase) == true), Is.False);
     }
 
     [Test]
@@ -249,10 +252,10 @@ public class SignInTests
         }
 
         await using var db = SqlServerFixture.CreateAdminContext();
-        var texts = await db.AuditRecords
+        var records = await db.AuditRecords
             .Where(a => a.SubjectId == account.Id || a.SubjectId == account.UserName)
-            .Select(a => a.EventType + "|" + a.Details + "|" + a.SubjectId)
             .ToListAsync();
+        var texts = records.Select(a => a.EventType + "|" + a.Details + "|" + a.SubjectId).ToList();
 
         Assert.That(texts, Is.Not.Empty);
         Assert.That(texts, Has.None.Contains(wrongPassword));

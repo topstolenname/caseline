@@ -703,3 +703,60 @@ KITS, but no listed tool can sign in through MFA.
 **Limitation:** automated checks find a minority of real accessibility
 problems. No manual audit or screen reader testing has been done, and the
 statement says so.
+
+## D-033: Confidential columns are encrypted by the app with AES-256-GCM
+
+**Date:** 2026-12-23
+**Decision:**
+- `FieldCipher` encrypts each value before it is stored and decrypts it when it
+  is read. It uses AES-256-GCM from .NET's own library, with a new random nonce
+  for every value. GCM also detects changes, which SC-28(1) asks for
+  ("unauthorized disclosure and modification"). Each value is tied to its
+  column, so it cannot be moved to another one.
+- **Encrypted:** the complainant's name, email, phone and narrative; case note
+  text; audit record details; and the MFA keys, which ASP.NET Core Identity
+  would otherwise store as plain text. The MFA keys were not in the Confidential
+  list, but anyone who read them could produce valid codes.
+- **The key** is a setting (`Encryption:FieldKey`, 32 bytes in base64). The app
+  and every database command refuse to start without a valid one, and the error
+  never repeats the value.
+- **Existing databases:** `setup-database` encrypts what was stored as plain
+  text, in one transaction with one audit record (`Database.FieldsEncrypted`).
+  It first checks that the key can read the newest encrypted audit record, and
+  stops if not. This is raw SQL under the owner's login, and `REVIEW.md` lists
+  it as an exception.
+- **Existing audit records are not changed,** because audit records never are
+  (REQ-17). Older details stay in plain text and are shown as they are.
+- **A value that fails its check** is never shown. For a complaint or note the
+  page fails. For an audit record the screen says that the details could not be
+  read, so that one bad record cannot hide the rest of the log.
+
+**Why in the app and not in SQL Server:** a stolen database file, a backup and
+a database administrator's query all show only encrypted values. Transparent
+Data Encryption would protect only the files and backups.
+**Rejected:** Always Encrypted, which needs a certificate or key store on each
+client and more setup than a local demo can carry; it would be the first option
+to look at for a real deployment. ASP.NET Core Data Protection, whose own
+documentation says it is not primarily intended for keeping confidential data
+indefinitely.
+**Effect on tests:** some tests searched these columns in SQL to prove that a
+password or a narrative was not there. With encryption they would have passed
+whatever was stored, so they now decrypt first and then look.
+**Limitations:**
+- SC-28(1) covers internal and confidential information. Only Confidential
+  fields are encrypted here, and not the audit columns used for searching.
+- There is one key and no way to rotate it. KITS 5100 asks for a full key life
+  cycle. A real deployment would hold the key in a vault and would need
+  rotation, backup and recovery. The `v1:` prefix leaves room for a second key.
+- No FIPS 140 validation is claimed.
+- The app holds the key, so this does not protect against someone who controls
+  the running app.
+- Someone who can write to the database could swap two values of the same column
+  between rows, or replace audit details with plain text, and the check would
+  not notice. The database permissions (D-013) are what guards against that.
+- Setup tells encrypted values by their `v1:` prefix. Older plain text that
+  happened to start with exactly those characters would be left as it is, and
+  then refused when read.
+- Random nonces are safe for about 4 billion values per key, far beyond a demo.
+- Encrypted columns cannot be searched in SQL. No screen needs to: `/Audit`
+  searches other columns.

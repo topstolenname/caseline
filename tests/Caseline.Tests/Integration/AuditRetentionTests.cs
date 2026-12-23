@@ -27,7 +27,7 @@ public class AuditRetentionTests
         };
 
         var ex = Assert.ThrowsAsync<InvalidOperationException>(() => DatabaseCommands.PruneAuditAsync(
-            SqlServerFixture.AdminConnectionString, weak, DateTimeOffset.UtcNow, NullLoggerFactory.Instance));
+            SqlServerFixture.AdminConnectionString, weak, DateTimeOffset.UtcNow, NullLoggerFactory.Instance, TestKey.Cipher));
         Assert.That(ex!.Message, Does.Contain("below the minimum"));
     }
 
@@ -47,7 +47,7 @@ public class AuditRetentionTests
         }
 
         await DatabaseCommands.PruneAuditAsync(SqlServerFixture.AdminConnectionString, Settings, now,
-            NullLoggerFactory.Instance);
+            NullLoggerFactory.Instance, TestKey.Cipher);
 
         await using var check = SqlServerFixture.CreateAdminContext();
         var remaining = await check.AuditRecords.Where(a => a.SubjectId == marker).Select(a => a.EventType).ToListAsync();

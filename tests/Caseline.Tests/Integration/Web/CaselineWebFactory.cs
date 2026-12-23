@@ -1,5 +1,6 @@
 using Caseline.Domain.Accounts;
 using Caseline.Web.Accounts;
+using Caseline.Web.Encryption;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -38,6 +39,7 @@ public sealed class CaselineWebFactory : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Production");
         builder.UseSetting("ConnectionStrings:App", AppConnectionString);
+        builder.UseSetting(FieldCipher.KeySetting, TestKey.Setting);
         builder.UseSetting("https_port", "443");
         builder.UseSetting("PublicForm:SubmissionsPerTenMinutes", ComplaintSubmissionLimit.ToString());
         builder.ConfigureTestServices(services =>

@@ -14,7 +14,10 @@ request.
       (REQ-38): it runs under the owner's login, deletes only records older than
       the retention period, and audits itself. No other exception is allowed.
 - [ ] No bulk `ExecuteUpdate`/`ExecuteDelete` (or raw SQL writes) on cases or
-      accounts. They bypass `SaveChanges`, and with it the audit check.
+      accounts. They bypass `SaveChanges`, and with it the audit check. The one
+      exception is `ExistingData.EncryptAsync` (REQ-24): it runs under the
+      owner's login during setup, only replaces plain text with the same text
+      encrypted, and audits itself in the same transaction.
 - [ ] Audit records contain no passwords, MFA codes, session tokens, or
       complaint narrative. Any user-supplied text is length-bounded.
 - [ ] Audit timestamps are UTC.
@@ -43,6 +46,13 @@ request.
       the app.
 - [ ] New security settings are validated at startup and stop the app if missing
       or invalid.
+
+## Encryption at rest (REQ-24)
+- [ ] Any new Confidential column is marked `IsEncrypted` in `CaselineDbContext`,
+      with its own table and column name.
+- [ ] No query compares or searches an encrypted column in SQL. It would find
+      nothing, and a test written that way would pass without checking anything.
+- [ ] The key is never logged, audited, shown in an error or committed.
 
 ## Input and errors (REQ-20, REQ-21, REQ-23)
 - [ ] Complaint narrative and note text never reach the audit log or the case

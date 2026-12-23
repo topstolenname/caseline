@@ -1,3 +1,4 @@
+using Caseline.Web.Encryption;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -14,6 +15,7 @@ public class TestAppFactory : WebApplicationFactory<Program>
     private readonly Dictionary<string, string?> _settings = new()
     {
         ["ConnectionStrings:App"] = "Server=not-used;Database=not-used",
+        [FieldCipher.KeySetting] = TestKey.Setting,
     };
 
     public TestAppFactory With(string key, string? value)

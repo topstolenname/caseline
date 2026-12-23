@@ -36,8 +36,8 @@ namespace Caseline.Web.Data.Migrations
                         .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("Details")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasMaxLength(2043)
+                        .HasColumnType("nvarchar(2043)");
 
                     b.Property<string>("EventType")
                         .IsRequired()
@@ -214,8 +214,8 @@ namespace Caseline.Web.Data.Migrations
 
                     b.Property<string>("Text")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
+                        .HasMaxLength(16043)
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTimeOffset>("WrittenAtUtc")
                         .HasColumnType("datetimeoffset");
@@ -237,21 +237,21 @@ namespace Caseline.Web.Data.Migrations
 
                     b.Property<string>("ComplainantName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(443)
+                        .HasColumnType("nvarchar(443)");
 
                     b.Property<string>("ContactEmail")
-                        .HasMaxLength(254)
-                        .HasColumnType("nvarchar(254)");
+                        .HasMaxLength(1059)
+                        .HasColumnType("nvarchar(1059)");
 
                     b.Property<string>("ContactPhone")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(123)
+                        .HasColumnType("nvarchar(123)");
 
                     b.Property<string>("Narrative")
                         .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
+                        .HasMaxLength(16043)
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ReferenceNumber")
                         .IsRequired()

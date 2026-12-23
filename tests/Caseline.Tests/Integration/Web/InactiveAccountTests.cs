@@ -158,7 +158,7 @@ public class InactiveAccountTests
         var oldStamp = (await _app.LoadUserAsync(old.Id)).SecurityStamp;
 
         var disabled = await DatabaseCommands.DisableInactiveAccountsAsync(
-            SqlServerFixture.AdminConnectionString, SqlServerFixture.Settings, Now, NullLoggerFactory.Instance);
+            SqlServerFixture.AdminConnectionString, SqlServerFixture.Settings, Now, NullLoggerFactory.Instance, TestKey.Cipher);
 
         var oldUser = await _app.LoadUserAsync(old.Id);
         var neverUsedUser = await _app.LoadUserAsync(neverUsed.Id);
@@ -181,8 +181,9 @@ public class InactiveAccountTests
         Assert.That(record.ActorId, Is.EqualTo(AuditContext.SystemActor));
         Assert.That(record.Location, Is.EqualTo(DatabaseCommands.DisableInactiveCommand));
         Assert.That(record.Details, Does.Contain("last active " + Now.AddDays(-91).ToString("yyyy-MM-dd")));
-        Assert.That(await db.AuditRecords.AnyAsync(a =>
-            a.EventType == "Account.UserModified" && a.SubjectId == old.Id && a.Details!.Contains("IsDisabled")), Is.True,
+        var changes = await db.AuditRecords
+            .Where(a => a.EventType == "Account.UserModified" && a.SubjectId == old.Id).Select(a => a.Details).ToListAsync();
+        Assert.That(changes, Has.Some.Contains("IsDisabled"),
             "the automatic account-change record is written too (REQ-12)");
         Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "Account.InactivityCheck"), Is.True);
     }
