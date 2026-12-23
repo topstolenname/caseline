@@ -61,19 +61,19 @@ public static class ExistingData
         var total = 0;
         foreach (var (table, column, key) in Columns)
         {
-            // Table, column and key names are the constants above, never input.
-            var rows = await ReadAsync(db,
-                $"SELECT [{column}], [{string.Join("], [", key)}] FROM dbo.[{table}] WHERE [{column}] IS NOT NULL");
-            var where = string.Join(" AND ", key.Select((name, i) => $"[{name}] = @p{i + 1}"));
-            foreach (var row in rows)
+            // Table, column and key names are the constants above, never input. Only the keys
+            // are read first, then one value at a time, so memory use stays small.
+            var where = string.Join(" AND ", key.Select((name, i) => $"[{name}] = @p{i}"));
+            var keys = await ReadAsync(db, $"SELECT [{string.Join("], [", key)}] FROM dbo.[{table}] WHERE [{column}] IS NOT NULL");
+            foreach (var id in keys)
             {
-                row[0] = cipher.Encrypt((string)row[0], $"{table}.{column}");
-                await using var update = Command(db, $"UPDATE dbo.[{table}] SET [{column}] = @p0 WHERE {where}");
-                update.Parameters.AddRange(row.Select((value, i) => new SqlParameter($"@p{i}", value)).ToArray());
+                var plaintext = (string)(await ReadAsync(db, $"SELECT [{column}] FROM dbo.[{table}] WHERE {where}", id))[0][0];
+                await using var update = Command(db, $"UPDATE dbo.[{table}] SET [{column}] = @p{id.Length} WHERE {where}",
+                    [.. id, cipher.Encrypt(plaintext, $"{table}.{column}")]);
                 await update.ExecuteNonQueryAsync();
             }
 
-            total += rows.Count;
+            total += keys.Count;
         }
 
         if (total > 0)
@@ -85,8 +85,8 @@ public static class ExistingData
             await db.SaveChangesAsync();
         }
 
-        await using var mark = Command(db, "EXEC sys.sp_addextendedproperty @name = @p0, @value = @p1");
-        mark.Parameters.AddRange([new SqlParameter("@p0", Marker), new SqlParameter("@p1", cipher.Encrypt("Caseline", Marker))]);
+        await using var mark = Command(db, "EXEC sys.sp_addextendedproperty @name = @p0, @value = @p1",
+            Marker, cipher.Encrypt("Caseline", Marker));
         await mark.ExecuteNonQueryAsync();
 
         await transaction.CommitAsync();
@@ -110,9 +110,9 @@ public static class ExistingData
         }
     }
 
-    private static async Task<List<object[]>> ReadAsync(CaselineDbContext db, string sql)
+    private static async Task<List<object[]>> ReadAsync(CaselineDbContext db, string sql, params object[] values)
     {
-        await using var command = Command(db, sql);
+        await using var command = Command(db, sql, values);
         await using var reader = await command.ExecuteReaderAsync();
         var rows = new List<object[]>();
         while (await reader.ReadAsync())
@@ -125,7 +125,12 @@ public static class ExistingData
         return rows;
     }
 
-    /// <summary>A command inside the current transaction.</summary>
-    private static SqlCommand Command(CaselineDbContext db, string sql) =>
-        new(sql, (SqlConnection)db.Database.GetDbConnection(), (SqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction());
+    /// <summary>A command inside the current transaction. The values become @p0, @p1 and so on.</summary>
+    private static SqlCommand Command(CaselineDbContext db, string sql, params object[] values)
+    {
+        var command = new SqlCommand(sql, (SqlConnection)db.Database.GetDbConnection(),
+            (SqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction());
+        command.Parameters.AddRange(values.Select((value, i) => new SqlParameter($"@p{i}", value)).ToArray());
+        return command;
+    }
 }
