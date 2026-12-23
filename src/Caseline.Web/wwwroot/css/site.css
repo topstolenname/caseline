@@ -115,6 +115,9 @@ button {
     margin-bottom: 1rem;
 }
 
+/* ASP.NET Core renders the summary box with this class when there are no errors. */
+.validation-summary-valid { display: none; }
+
 .system-notice {
     border: 2px solid var(--text);
     padding: 0.5rem 1rem;
