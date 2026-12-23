@@ -728,8 +728,10 @@ statement says so.
   automated review pointed out that older text starting with `v1:` would be
   missed. It would also have encrypted, and so made to look genuine, any plain
   text written straight into the database later.
-- **On every later run,** setup checks that the key can read the newest encrypted
-  audit record, and stops if not. The conversion above is raw SQL under the owner's login, and `REVIEW.md` lists
+- **On every later run,** setup checks the key and stops if it is not the one the
+  database uses. The marker holds a short encrypted text for this. The first
+  version tried the newest encrypted audit record instead; Codex review pointed
+  out that pruning can remove every one of those. The conversion above is raw SQL under the owner's login, and `REVIEW.md` lists
   it as an exception.
 - **Existing audit records are not changed,** because audit records never are
   (REQ-17). Older details stay in plain text and are shown as they are.
