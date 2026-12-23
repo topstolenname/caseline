@@ -136,6 +136,17 @@ public class EncryptionTests
         NullLoggerFactory.Instance, SqlServerFixture.Settings, TestKey.Cipher);
 
     [Test]
+    public async Task The_encryption_migration_refuses_to_be_rolled_back_and_leaves_the_data_readable()
+    {
+        var reference = await AddComplaintAsync();
+        await using var db = SqlServerFixture.CreateAdminContext();
+
+        Assert.That(() => db.GetService<IMigrator>().MigrateAsync("AccountInactivity"),
+            Throws.InstanceOf<NotSupportedException>().With.Message.Contains("backup"));
+        Assert.That((await db.Complaints.SingleAsync(c => c.ReferenceNumber == reference)).Narrative, Is.Not.Empty);
+    }
+
+    [Test]
     [Category("REQ-36")]
     public async Task Setup_stops_when_the_key_is_not_the_one_the_database_was_encrypted_with()
     {
