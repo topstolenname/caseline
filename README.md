@@ -35,6 +35,7 @@ You need Docker with Compose.
 
 ```bash
 cp .env.example .env
+echo "CASELINE_FIELD_KEY=$(openssl rand -base64 32)" >> .env   # your own encryption key
 docker compose up --build
 ```
 
@@ -61,8 +62,8 @@ outcome, or download the search as CSV.
 To start again from an empty database: `docker compose down -v`.
 
 **The encryption key** is `CASELINE_FIELD_KEY` in `.env` (REQ-24). If your
-`.env` is older than this setting, add a line with the output of
-`openssl rand -base64 32`; the next start encrypts the data you already have.
+`.env` is older than this setting, run the `echo` line above once; the next
+start encrypts the data you already have.
 Keep the key as long as the database: data cannot be read without it, and setup
 stops if the key does not match.
 

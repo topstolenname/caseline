@@ -97,15 +97,17 @@ public class SqlServerFixture
     public static CaselineDbContext CreateNoAuditInsertContext() => CreateContext(NoAuditInsertConnectionString);
 
     /// <summary>Runs one SQL statement as the database owner.</summary>
-    public static async Task ExecuteAsAdminAsync(string sql)
+    public static Task ExecuteAsAdminAsync(string sql) => ExecuteAsync(AdminConnectionString, sql);
+
+    public static async Task ExecuteAsync(string connectionString, string sql)
     {
-        await using var connection = new SqlConnection(AdminConnectionString);
+        await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new SqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync();
     }
 
-    private static CaselineDbContext CreateContext(string connectionString, ILogger<CaselineDbContext>? logger = null) =>
+    public static CaselineDbContext CreateContext(string connectionString, ILogger<CaselineDbContext>? logger = null) =>
         new(new DbContextOptionsBuilder<CaselineDbContext>().UseSqlServer(connectionString).Options,
             logger ?? NullLogger<CaselineDbContext>.Instance,
             new FixedAuditContextProvider(new AuditContext("test-runner", "/tests", "192.0.2.1")),

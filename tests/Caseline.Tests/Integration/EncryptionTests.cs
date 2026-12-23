@@ -1,8 +1,12 @@
 using System.Security.Cryptography;
 using Caseline.Domain.Auditing;
+using Caseline.Web.Data;
 using Caseline.Web.Encryption;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Caseline.Tests.Integration;
 
@@ -25,9 +29,9 @@ public class EncryptionTests
     }
 
     /// <summary>One stored value, as the database holds it.</summary>
-    private static async Task<string> RawAsync(string sql)
+    private static async Task<string> RawAsync(string sql, string? connectionString = null)
     {
-        await using var connection = new SqlConnection(SqlServerFixture.AdminConnectionString);
+        await using var connection = new SqlConnection(connectionString ?? SqlServerFixture.AdminConnectionString);
         await connection.OpenAsync();
         await using var command = new SqlCommand(sql, connection);
         return (string)(await command.ExecuteScalarAsync())!;
@@ -85,38 +89,51 @@ public class EncryptionTests
     }
 
     [Test]
-    public async Task Setup_encrypts_what_an_older_database_stored_as_plain_text_once_and_audits_it()
+    public async Task Setup_encrypts_an_older_database_once_and_never_encrypts_text_planted_later()
     {
-        var reference = NewReference();
-        await SqlServerFixture.ExecuteAsAdminAsync(
-            $"""
-            INSERT INTO dbo.Complaints (ReferenceNumber, SubmittedAtUtc, ComplainantName, ContactEmail, ContactPhone, SubjectType, SubjectName, Narrative, Status)
-            VALUES ('{reference}', SYSDATETIMEOFFSET(), N'Zoë Example', NULL, N'555-0100', 'InsuranceCompany',
-                    N'Example Mutual (fictional)', N'V1: an older synthetic narrative.', 'Received')
-            """);
-
-        await using var db = SqlServerFixture.CreateAdminContext();
-        var first = await ExistingData.EncryptAsync(db, TestKey.Cipher, DateTimeOffset.UtcNow);
-        var second = await ExistingData.EncryptAsync(db, TestKey.Cipher, DateTimeOffset.UtcNow);
-
-        Assert.That(first, Is.EqualTo(3), "name, phone and narrative; the missing email stays NULL");
-        Assert.That(second, Is.Zero, "nothing is left to encrypt");
-        foreach (var column in new[] { "ComplainantName", "ContactPhone", "Narrative" })
+        // A database of its own, as the version before encryption left it.
+        var admin = new SqlConnectionStringBuilder(SqlServerFixture.AdminConnectionString) { InitialCatalog = "CaselineUpgrade" }.ConnectionString;
+        await using (var old = SqlServerFixture.CreateContext(admin))
         {
-            Assert.That(await RawAsync($"SELECT {column} FROM dbo.Complaints WHERE ReferenceNumber = '{reference}'"), Does.StartWith("v1:"), column);
+            await old.GetService<IMigrator>().MigrateAsync("AccountInactivity");
         }
 
-        var complaint = await db.Complaints.SingleAsync(c => c.ReferenceNumber == reference);
+        const string insert = "INSERT INTO dbo.Complaints (ReferenceNumber, SubmittedAtUtc, ComplainantName, ContactPhone, SubjectType, SubjectName, Narrative, Status) VALUES ";
+        await SqlServerFixture.ExecuteAsync(admin, insert +
+            "('CJ-OLDER001', SYSDATETIMEOFFSET(), N'Zoë Example', N'555-0100', 'InsuranceCompany', N'Example Mutual (fictional)', N'v1: an older synthetic narrative.', 'Received')");
+
+        await SetUpAsync(admin);
+
+        foreach (var column in new[] { "ComplainantName", "ContactPhone", "Narrative" })
+        {
+            Assert.That(await RawAsync($"SELECT {column} FROM dbo.Complaints", admin), Does.Match("^v1:[A-Za-z0-9+/]+=*$"), column);
+        }
+
+        await using var db = SqlServerFixture.CreateContext(admin);
+        var complaint = await db.Complaints.SingleAsync();
         Assert.Multiple(() =>
         {
             Assert.That(complaint.ComplainantName, Is.EqualTo("Zoë Example"));
-            Assert.That(complaint.ContactEmail, Is.Null);
+            Assert.That(complaint.ContactEmail, Is.Null, "no value stays NULL");
             Assert.That(complaint.ContactPhone, Is.EqualTo("555-0100"));
-            Assert.That(complaint.Narrative, Is.EqualTo("V1: an older synthetic narrative."));
+            Assert.That(complaint.Narrative, Is.EqualTo("v1: an older synthetic narrative."));
         });
-        var audited = await db.AuditRecords.Where(a => a.EventType == ExistingData.EventType).OrderByDescending(a => a.Id).FirstAsync();
-        Assert.That(audited.Details, Does.StartWith("Encrypted 3 values"));
+
+        // Text written straight into the database afterwards must stay recognisable as not genuine.
+        await SqlServerFixture.ExecuteAsync(admin, insert +
+            "('CJ-PLANTED1', SYSDATETIMEOFFSET(), N'Planted', NULL, 'InsuranceCompany', N'Example Mutual (fictional)', N'Planted text.', 'Received')");
+        await SetUpAsync(admin);
+
+        Assert.That(await RawAsync("SELECT Narrative FROM dbo.Complaints WHERE ReferenceNumber = 'CJ-PLANTED1'", admin), Is.EqualTo("Planted text."));
+        Assert.That(() => db.Complaints.SingleAsync(c => c.ReferenceNumber == "CJ-PLANTED1"), Throws.InstanceOf<CryptographicException>());
+        var audited = await db.AuditRecords.Where(a => a.EventType == ExistingData.EventType).ToListAsync();
+        Assert.That(audited.Select(a => a.Details), Is.EqualTo(new[] { "Encrypted 3 values stored before encryption was added." }));
     }
+
+    /// <summary>The real setup command. It is given the app login's own password, so the login does not change.</summary>
+    private static Task SetUpAsync(string adminConnectionString) => DatabaseCommands.SetupAsync(
+        adminConnectionString, new SqlConnectionStringBuilder(SqlServerFixture.AppConnectionString).Password,
+        NullLoggerFactory.Instance, SqlServerFixture.Settings, TestKey.Cipher);
 
     [Test]
     [Category("REQ-36")]

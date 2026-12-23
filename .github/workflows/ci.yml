@@ -87,6 +87,7 @@ jobs:
       - name: Start the app
         run: |
           cp .env.example .env
+          echo "CASELINE_FIELD_KEY=$(openssl rand -base64 32)" >> .env
           docker compose up -d --build
           for attempt in $(seq 1 60); do
             if curl -skf -o /dev/null https://localhost:8443/; then exit 0; fi

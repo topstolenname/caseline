@@ -10,12 +10,20 @@ namespace Caseline.Web.Encryption;
 /// <summary>
 /// The part of setup-database that brings a database from before REQ-24 up to
 /// date: it encrypts what is still stored as plain text. It runs as the database
-/// owner, because the app's own login may not change case notes. Safe to run
-/// repeatedly: with nothing left to encrypt it changes nothing.
+/// owner, because the app's own login may not change case notes.
+/// <para>
+/// It happens once in a database's life, and a marker in the database records
+/// that it is done. Without the marker, setup would have to guess which values
+/// are plain text, and text that someone later wrote straight into the database
+/// would be encrypted by the next setup and look genuine.
+/// </para>
 /// </summary>
 public static class ExistingData
 {
     public const string EventType = "Database.FieldsEncrypted";
+
+    /// <summary>A database-level extended property. Only the database owner can add or remove it.</summary>
+    private const string Marker = "Caseline.FieldsEncrypted";
 
     /// <summary>Each encrypted column and its table's key. Audit details are not here: audit records are never updated (REQ-17).</summary>
     private static readonly (string Table, string Column, string[] Key)[] Columns =
@@ -29,24 +37,27 @@ public static class ExistingData
     ];
 
     /// <summary>
-    /// Encrypts every plain-text value in <see cref="Columns"/> and writes one
-    /// audit record with the count, all in one transaction. Raw SQL is used
+    /// The first time, encrypts every value in <see cref="Columns"/>, writes one
+    /// audit record with the count, and sets the marker, all in one transaction.
+    /// After that, it only checks the key. Returns how many values it encrypted. Raw SQL is used
     /// because Entity Framework refuses to read these columns until they are
     /// encrypted. REVIEW.md lists this exception.
     /// </summary>
     public static async Task<int> EncryptAsync(CaselineDbContext db, FieldCipher cipher, DateTimeOffset now)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
-        await CheckKeyAsync(db, cipher);
+        if ((await ReadAsync(db, $"SELECT name FROM sys.extended_properties WHERE class = 0 AND name = '{Marker}'")).Count > 0)
+        {
+            await CheckKeyAsync(db, cipher);
+            return 0;
+        }
 
         var total = 0;
         foreach (var (table, column, key) in Columns)
         {
-            // Table, column and key names are the constants above, never input. The binary
-            // collation makes the prefix match exactly, so text starting "V1:" is not skipped.
+            // Table, column and key names are the constants above, never input.
             var rows = await ReadAsync(db,
-                $"SELECT [{column}], [{string.Join("], [", key)}] FROM dbo.[{table}] "
-                + $"WHERE [{column}] COLLATE Latin1_General_BIN2 NOT LIKE '{FieldCipher.Prefix}%'");
+                $"SELECT [{column}], [{string.Join("], [", key)}] FROM dbo.[{table}] WHERE [{column}] IS NOT NULL");
             var where = string.Join(" AND ", key.Select((name, i) => $"[{name}] = @p{i + 1}"));
             foreach (var row in rows)
             {
@@ -67,6 +78,10 @@ public static class ExistingData
                 now, details: $"Encrypted {total} values stored before encryption was added."));
             await db.SaveChangesAsync();
         }
+
+        await using var mark = Command(db, "EXEC sys.sp_addextendedproperty @name = @p0, @value = @p1");
+        mark.Parameters.AddRange([new SqlParameter("@p0", Marker), new SqlParameter("@p1", now.UtcDateTime.ToString("u"))]);
+        await mark.ExecuteNonQueryAsync();
 
         await transaction.CommitAsync();
         return total;

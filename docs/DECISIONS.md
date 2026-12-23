@@ -719,11 +719,17 @@ statement says so.
   list, but anyone who read them could produce valid codes.
 - **The key** is a setting (`Encryption:FieldKey`, 32 bytes in base64). The app
   and every database command refuse to start without a valid one, and the error
-  never repeats the value.
+  never repeats the value. `.env.example` has no default key: a published one
+  would protect nothing while looking as if it did.
 - **Existing databases:** `setup-database` encrypts what was stored as plain
   text, in one transaction with one audit record (`Database.FieldsEncrypted`).
-  It first checks that the key can read the newest encrypted audit record, and
-  stops if not. This is raw SQL under the owner's login, and `REVIEW.md` lists
+  It does this once, and marks the database as done in the same transaction.
+  The first version looked for values without the `v1:` prefix on every run; an
+  automated review pointed out that older text starting with `v1:` would be
+  missed. It would also have encrypted, and so made to look genuine, any plain
+  text written straight into the database later.
+- **On every later run,** setup checks that the key can read the newest encrypted
+  audit record, and stops if not. The conversion above is raw SQL under the owner's login, and `REVIEW.md` lists
   it as an exception.
 - **Existing audit records are not changed,** because audit records never are
   (REQ-17). Older details stay in plain text and are shown as they are.
@@ -754,9 +760,6 @@ whatever was stored, so they now decrypt first and then look.
 - Someone who can write to the database could swap two values of the same column
   between rows, or replace audit details with plain text, and the check would
   not notice. The database permissions (D-013) are what guards against that.
-- Setup tells encrypted values by their `v1:` prefix. Older plain text that
-  happened to start with exactly those characters would be left as it is, and
-  then refused when read.
 - Random nonces are safe for about 4 billion values per key, far beyond a demo.
 - Encrypted columns cannot be searched in SQL. No screen needs to: `/Audit`
   searches other columns.

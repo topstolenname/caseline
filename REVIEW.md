@@ -16,8 +16,8 @@ request.
 - [ ] No bulk `ExecuteUpdate`/`ExecuteDelete` (or raw SQL writes) on cases or
       accounts. They bypass `SaveChanges`, and with it the audit check. The one
       exception is `ExistingData.EncryptAsync` (REQ-24): it runs under the
-      owner's login during setup, only replaces plain text with the same text
-      encrypted, and audits itself in the same transaction.
+      owner's login during setup, once per database, only replaces plain text
+      with the same text encrypted, and audits itself in the same transaction.
 - [ ] Audit records contain no passwords, MFA codes, session tokens, or
       complaint narrative. Any user-supplied text is length-bounded.
 - [ ] Audit timestamps are UTC.
