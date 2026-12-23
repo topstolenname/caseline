@@ -139,15 +139,18 @@ public class EncryptionTests
     [Category("REQ-36")]
     public async Task Setup_stops_when_the_key_is_not_the_one_the_database_was_encrypted_with()
     {
-        await AddComplaintAsync();
-        await using var db = SqlServerFixture.CreateAdminContext();
-        var records = await db.AuditRecords.CountAsync();
+        // A new database holds no encrypted audit record, complaint or note to try the
+        // key on, like one whose old audit records have all been pruned.
+        var admin = new SqlConnectionStringBuilder(SqlServerFixture.AdminConnectionString) { InitialCatalog = "CaselineOtherKey" }.ConnectionString;
+        await using var db = SqlServerFixture.CreateContext(admin);
+        await db.Database.MigrateAsync();
+        await ExistingData.EncryptAsync(db, TestKey.Cipher, DateTimeOffset.UtcNow);
+        Assert.That(await db.AuditRecords.AnyAsync(), Is.False);
 
         var ex = Assert.ThrowsAsync<InvalidOperationException>(() =>
             ExistingData.EncryptAsync(db, new FieldCipher(RandomNumberGenerator.GetBytes(32)), DateTimeOffset.UtcNow));
 
         Assert.That(ex!.Message, Does.Contain("not the key"));
-        await using var after = SqlServerFixture.CreateAdminContext();
-        Assert.That(await after.AuditRecords.CountAsync(), Is.EqualTo(records));
+        Assert.That(await ExistingData.EncryptAsync(db, TestKey.Cipher, DateTimeOffset.UtcNow), Is.Zero, "the right key still works");
     }
 }

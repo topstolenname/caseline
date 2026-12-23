@@ -22,7 +22,11 @@ public static class ExistingData
 {
     public const string EventType = "Database.FieldsEncrypted";
 
-    /// <summary>A database-level extended property. Only the database owner can add or remove it.</summary>
+    /// <summary>
+    /// A database-level extended property. Its value is a short text encrypted with
+    /// the key, so that later runs can check the key whatever else the database
+    /// holds. Only the database owner can add or remove it.
+    /// </summary>
     private const string Marker = "Caseline.FieldsEncrypted";
 
     /// <summary>Each encrypted column and its table's key. Audit details are not here: audit records are never updated (REQ-17).</summary>
@@ -39,16 +43,18 @@ public static class ExistingData
     /// <summary>
     /// The first time, encrypts every value in <see cref="Columns"/>, writes one
     /// audit record with the count, and sets the marker, all in one transaction.
-    /// After that, it only checks the key. Returns how many values it encrypted. Raw SQL is used
-    /// because Entity Framework refuses to read these columns until they are
-    /// encrypted. REVIEW.md lists this exception.
+    /// After that, it only checks the key. Returns how many values it encrypted.
+    /// Raw SQL is used because Entity Framework refuses to read these columns
+    /// until they are encrypted. REVIEW.md lists this exception.
     /// </summary>
     public static async Task<int> EncryptAsync(CaselineDbContext db, FieldCipher cipher, DateTimeOffset now)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
-        if ((await ReadAsync(db, $"SELECT name FROM sys.extended_properties WHERE class = 0 AND name = '{Marker}'")).Count > 0)
+        var marker = await ReadAsync(db,
+            $"SELECT CAST(value AS nvarchar(200)) FROM sys.extended_properties WHERE class = 0 AND name = '{Marker}'");
+        if (marker.Count > 0)
         {
-            await CheckKeyAsync(db, cipher);
+            CheckKey((string)marker[0][0], cipher);
             return 0;
         }
 
@@ -80,7 +86,7 @@ public static class ExistingData
         }
 
         await using var mark = Command(db, "EXEC sys.sp_addextendedproperty @name = @p0, @value = @p1");
-        mark.Parameters.AddRange([new SqlParameter("@p0", Marker), new SqlParameter("@p1", now.UtcDateTime.ToString("u"))]);
+        mark.Parameters.AddRange([new SqlParameter("@p0", Marker), new SqlParameter("@p1", cipher.Encrypt("Caseline", Marker))]);
         await mark.ExecuteNonQueryAsync();
 
         await transaction.CommitAsync();
@@ -88,22 +94,14 @@ public static class ExistingData
     }
 
     /// <summary>
-    /// Stops setup if the newest encrypted audit record cannot be decrypted. That
-    /// means the key was changed or lost, and carrying on would store new data
-    /// under a second key.
+    /// Stops setup if the key cannot decrypt the marker. That means the key was
+    /// changed or lost, and carrying on would store new data under a second key.
     /// </summary>
-    private static async Task CheckKeyAsync(CaselineDbContext db, FieldCipher cipher)
+    private static void CheckKey(string markerValue, FieldCipher cipher)
     {
-        var newest = await ReadAsync(db,
-            $"SELECT TOP 1 Details FROM {CaselineDbContext.AuditSchema}.AuditRecords WHERE Details LIKE '{FieldCipher.Prefix}%' ORDER BY Id DESC");
-        if (newest.Count == 0)
-        {
-            return;
-        }
-
         try
         {
-            cipher.Decrypt((string)newest[0][0], "AuditRecords.Details");
+            cipher.Decrypt(markerValue, Marker);
         }
         catch (CryptographicException ex)
         {
