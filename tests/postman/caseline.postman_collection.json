@@ -1,0 +1,1071 @@
+{
+  "info": {
+    "name": "Caseline",
+    "description": "Follows one synthetic complaint from the public form to the audit log, and shows the server refusing what each role may not do. Run it top to bottom against the compose stack: see README.md in this folder.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. The public",
+      "item": [
+        {
+          "name": "Plain HTTP is redirected to HTTPS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{httpUrl}}/",
+            "description": "REQ-22."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('redirects', () => pm.expect(pm.response.code).to.be.oneOf([301, 302, 307, 308]));",
+                  "pm.test('to HTTPS', () => pm.expect(pm.response.headers.get('Location')).to.match(/^https:/));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Home page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/",
+            "description": "Public. (ASP.NET Core never sends the HSTS header for localhost, so it cannot be seen here. TransportAndCookieTests checks it.)"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('says it is a demonstration', () => pm.expect(pm.response.text()).to.match(/demonstration/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The cases list needs a sign-in",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Cases",
+            "description": "Every page is closed unless it is on a short public list (REQ-09)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Account/SignIn', () => pm.expect(pm.response.headers.get('Location')).to.include('/Account/SignIn'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Open the complaint form",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Complaints/File",
+            "description": "Shows the notice for a public system (REQ-05)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const utils = eval(pm.collectionVariables.get('utils'));",
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('shows the notice', () => pm.expect(pm.response.text()).to.include('Do not enter real personal information'));",
+                  "utils.saveToken(pm);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An empty complaint is refused",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Complaints/File",
+            "description": "Checked on the server (REQ-20).",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Input.Narrative",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('shows errors', () => pm.expect(pm.response.text()).to.include('field-error field-validation-error'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "A complaint without the anti-forgery token is refused",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Complaints/File",
+            "description": "REQ-23.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Input.ComplainantName",
+                  "value": "Pat Example",
+                  "type": "text"
+                },
+                {
+                  "key": "Input.Narrative",
+                  "value": "A synthetic complaint that has no anti-forgery token.",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "File a complaint",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Complaints/File",
+            "description": "Synthetic data only.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Input.ComplainantName",
+                  "value": "Pat Example",
+                  "type": "text"
+                },
+                {
+                  "key": "Input.ContactEmail",
+                  "value": "pat@example.test",
+                  "type": "text"
+                },
+                {
+                  "key": "Input.ContactPhone",
+                  "value": "555-0100",
+                  "type": "text"
+                },
+                {
+                  "key": "Input.SubjectType",
+                  "value": "1",
+                  "type": "text"
+                },
+                {
+                  "key": "Input.SubjectName",
+                  "value": "Example Mutual (fictional)",
+                  "type": "text"
+                },
+                {
+                  "key": "Input.Narrative",
+                  "value": "A synthetic complaint filed from the Postman collection.",
+                  "type": "text"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Complaints/Submitted', () => pm.expect(pm.response.headers.get('Location')).to.include('/Complaints/Submitted'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Read the reference number",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Complaints/Submitted",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "const reference = pm.response.text().match(/CJ-[A-Z0-9]{8}/);",
+                  "pm.test('gives a reference number', () => pm.expect(reference).to.not.be.null);",
+                  "pm.collectionVariables.set('complaintReference', reference[0]);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Intake",
+      "item": [
+        {
+          "name": "Open the sign-in page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Account/SignIn",
+            "description": "Shows the system-use notice above the form (REQ-04)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const utils = eval(pm.collectionVariables.get('utils'));",
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('shows the notice', () => pm.expect(pm.response.text()).to.include('Only authorized users may access this system'));",
+                  "utils.saveToken(pm);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send the password for intake.demo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Account/SignIn",
+            "description": "A correct password is not enough: it only leads to the code page (REQ-02).",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Input.UserName",
+                  "value": "intake.demo",
+                  "type": "text"
+                },
+                {
+                  "key": "Input.Password",
+                  "value": "{{demoPassword}}",
+                  "type": "text"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Account/Mfa', () => pm.expect(pm.response.headers.get('Location')).to.include('/Account/Mfa'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Staff home is still refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Staff",
+            "description": "The password alone opens nothing."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Account/SignIn', () => pm.expect(pm.response.headers.get('Location')).to.include('/Account/SignIn'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Open the code page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Account/Mfa",
+            "description": "At the first sign-in the page shows a setup key, which is kept in this collection's variables for later runs."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const utils = eval(pm.collectionVariables.get('utils'));",
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "utils.saveSetupKey(pm, 'intake.demo');",
+                  "utils.saveToken(pm);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send the 6-digit code",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Account/Mfa",
+            "description": "The code is worked out from the setup key, as an authenticator app does.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Input.Code",
+                  "value": "{{code}}",
+                  "type": "text"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const utils = eval(pm.collectionVariables.get('utils'));",
+                  "utils.makeCode(pm, 'intake.demo');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Staff', () => pm.expect(pm.response.headers.get('Location')).to.include('/Staff'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Find the complaint in the queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Intake",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "const row = pm.response.text().match(new RegExp('/Intake/Complaint/(\\\\d+)\"[^>]*>' + pm.collectionVariables.get('complaintReference')));",
+                  "pm.test('the new complaint is waiting', () => pm.expect(row).to.not.be.null);",
+                  "pm.collectionVariables.set('complaintId', row[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open the complaint",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Intake/Complaint/{{complaintId}}",
+            "description": "Its details are encrypted in the database and readable here (REQ-24), with a label (REQ-25)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const utils = eval(pm.collectionVariables.get('utils'));",
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('intake can read the narrative', () => pm.expect(pm.response.text()).to.include('A synthetic complaint filed from the Postman collection.'));",
+                  "pm.test('it is labelled Confidential', () => pm.expect(pm.response.text()).to.include('Confidential'));",
+                  "utils.saveToken(pm);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open a case for it",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Intake/Complaint/{{complaintId}}",
+            "description": "REQ-26.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Category",
+                  "value": "1",
+                  "type": "text"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Cases/Details/', () => pm.expect(pm.response.headers.get('Location')).to.include('/Cases/Details/'));",
+                  "pm.collectionVariables.set('caseId', pm.response.headers.get('Location').split('/').pop());"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Read the case",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Cases/Details/{{caseId}}",
+            "description": "Keeps the case's version, which every change must send back."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const utils = eval(pm.collectionVariables.get('utils'));",
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('caseReference', pm.response.text().match(/<h1>Case ([^<]+)<\\/h1>/)[1]);",
+                  "pm.test('no case notes for intake', () => pm.expect(pm.response.text()).to.not.include('id=\"notes\"'));",
+                  "utils.saveVersion(pm);",
+                  "utils.saveToken(pm);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Route the case to a unit",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Cases/Details/{{caseId}}?handler=Route",
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Version",
+                  "value": "{{version}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Unit",
+                  "value": "1",
+                  "type": "text"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Cases/Details/', () => pm.expect(pm.response.headers.get('Location')).to.include('/Cases/Details/'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Intake cannot approve a closure",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Cases/Details/{{caseId}}?handler=ApproveClosure",
+            "description": "Sent directly, without any button for it. The server decides, not the page (REQ-09).",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Version",
+                  "value": "{{version}}",
+                  "type": "text"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Account/AccessDenied', () => pm.expect(pm.response.headers.get('Location')).to.include('/Account/AccessDenied'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Intake cannot open the audit log",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Audit",
+            "description": "REQ-11."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Account/AccessDenied', () => pm.expect(pm.response.headers.get('Location')).to.include('/Account/AccessDenied'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Open staff home",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Staff",
+            "description": "Shows when the account was last used (REQ-07)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const utils = eval(pm.collectionVariables.get('utils'));",
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "utils.saveToken(pm);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Account/SignOut",
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Staff home is refused again",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Staff",
+            "description": "The session is over."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Account/SignIn', () => pm.expect(pm.response.headers.get('Location')).to.include('/Account/SignIn'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. The auditor",
+      "item": [
+        {
+          "name": "Open the sign-in page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Account/SignIn",
+            "description": "Shows the system-use notice above the form (REQ-04)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const utils = eval(pm.collectionVariables.get('utils'));",
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('shows the notice', () => pm.expect(pm.response.text()).to.include('Only authorized users may access this system'));",
+                  "utils.saveToken(pm);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send the password for auditor.demo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Account/SignIn",
+            "description": "A correct password is not enough: it only leads to the code page (REQ-02).",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Input.UserName",
+                  "value": "auditor.demo",
+                  "type": "text"
+                },
+                {
+                  "key": "Input.Password",
+                  "value": "{{demoPassword}}",
+                  "type": "text"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Account/Mfa', () => pm.expect(pm.response.headers.get('Location')).to.include('/Account/Mfa'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Staff home is still refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Staff",
+            "description": "The password alone opens nothing."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Account/SignIn', () => pm.expect(pm.response.headers.get('Location')).to.include('/Account/SignIn'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Open the code page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Account/Mfa",
+            "description": "At the first sign-in the page shows a setup key, which is kept in this collection's variables for later runs."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const utils = eval(pm.collectionVariables.get('utils'));",
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "utils.saveSetupKey(pm, 'auditor.demo');",
+                  "utils.saveToken(pm);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send the 6-digit code",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Account/Mfa",
+            "description": "The code is worked out from the setup key, as an authenticator app does.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Input.Code",
+                  "value": "{{code}}",
+                  "type": "text"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const utils = eval(pm.collectionVariables.get('utils'));",
+                  "utils.makeCode(pm, 'auditor.demo');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Staff', () => pm.expect(pm.response.headers.get('Location')).to.include('/Staff'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Search the audit log for the case",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Audit?Search.Subject={{caseReference}}",
+            "description": "Every step is there, and so is the refused one (REQ-15, REQ-18)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "const page = pm.response.text();",
+                  "for (const event of ['Case.Opened', 'Case.Routed', 'Case.Closed', 'Denied', 'Ida Intake (demo) (intake.demo)']) {",
+                  "    pm.test('shows ' + event, () => pm.expect(page).to.include('<td>' + event + '</td>'));",
+                  "}",
+                  "pm.test('never shows the narrative', () => pm.expect(page).to.not.include('filed from the Postman collection'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Download the same search as CSV",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Audit?handler=Csv&Search.Subject={{caseReference}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('is a CSV file', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The auditor cannot open the case",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Cases/Details/{{caseId}}",
+            "description": "REQ-11."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Account/AccessDenied', () => pm.expect(pm.response.headers.get('Location')).to.include('/Account/AccessDenied'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Open staff home",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Staff",
+            "description": "Shows when the account was last used (REQ-07)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const utils = eval(pm.collectionVariables.get('utils'));",
+                  "pm.test('answers 200', () => pm.response.to.have.status(200));",
+                  "utils.saveToken(pm);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/Account/SignOut",
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{token}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Staff home is refused again",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/Staff",
+            "description": "The session is over."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('answers 302', () => pm.response.to.have.status(302));",
+                  "pm.test('goes to /Account/SignIn', () => pm.expect(pm.response.headers.get('Location')).to.include('/Account/SignIn'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://localhost:8443"
+    },
+    {
+      "key": "httpUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "demoPassword",
+      "value": ""
+    },
+    {
+      "key": "utils",
+      "value": "({\n    // The hidden anti-forgery token that every form must send back.\n    saveToken(pm) {\n        const token = pm.response.text().match(/name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"/);\n        pm.collectionVariables.set('token', token[1]);\n    },\n    saveVersion(pm) {\n        const version = pm.response.text().match(/name=\"Version\"[^>]*value=\"([^\"]+)\"/);\n        pm.collectionVariables.set('version', version[1].replace(/&#x2B;/g, '+'));\n    },\n    saveSetupKey(pm, user) {\n        const key = pm.response.text().match(/class=\"setup-key\">([^<]+)</);\n        if (key) { pm.collectionVariables.set('setupKey.' + user, key[1]); }\n        pm.test('the setup key is known', () => pm.expect(pm.collectionVariables.get('setupKey.' + user), 'start from an empty database, or set this variable to the key').to.be.ok);\n    },\n    // A time-based code (RFC 6238), as an authenticator app computes it.\n    makeCode(pm, user) {\n        const CryptoJS = require('crypto-js');\n        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';\n        const bits = [...pm.collectionVariables.get('setupKey.' + user).replace(/\\s/g, '').toUpperCase()]\n            .map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0')).join('');\n        const key = bits.match(/.{8}/g).map((b) => parseInt(b, 2).toString(16).padStart(2, '0')).join('');\n        const counter = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');\n        const hash = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(counter), CryptoJS.enc.Hex.parse(key)).toString();\n        const offset = parseInt(hash.slice(-1), 16) * 2;\n        const code = (parseInt(hash.substr(offset, 8), 16) & 0x7fffffff) % 1000000;\n        pm.collectionVariables.set('code', String(code).padStart(6, '0'));\n    },\n})"
+    }
+  ]
+}
