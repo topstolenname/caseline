@@ -108,7 +108,7 @@ public class SqlServerFixture
     }
 
     public static CaselineDbContext CreateContext(string connectionString, ILogger<CaselineDbContext>? logger = null) =>
-        new(new DbContextOptionsBuilder<CaselineDbContext>().UseSqlServer(connectionString).Options,
+        new(new DbContextOptionsBuilder<CaselineDbContext>().UseSqlServer(connectionString).AddInterceptors(new EncryptedQueryGuard()).Options,
             logger ?? NullLogger<CaselineDbContext>.Instance,
             new FixedAuditContextProvider(new AuditContext("test-runner", "/tests", "192.0.2.1")),
             TimeProvider.System, TestKey.Cipher);
