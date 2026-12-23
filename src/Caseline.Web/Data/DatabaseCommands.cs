@@ -75,6 +75,12 @@ public static class DatabaseCommands
             return 0;
         }
 
+        // Both commands below write audit records, which must not be encrypted with a wrong key.
+        await using (var db = CreateContext(adminConnection, loggerFactory, cipher))
+        {
+            await ExistingData.CheckKeyAsync(db, cipher);
+        }
+
         if (command == DisableInactiveCommand)
         {
             var disabled = await DisableInactiveAccountsAsync(adminConnection, security, TimeProvider.System.GetUtcNow(), loggerFactory, cipher);

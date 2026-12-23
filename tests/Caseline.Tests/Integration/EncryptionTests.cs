@@ -6,6 +6,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Caseline.Tests.Integration;
@@ -163,5 +164,26 @@ public class EncryptionTests
 
         Assert.That(ex!.Message, Does.Contain("not the key"));
         Assert.That(await ExistingData.EncryptAsync(db, TestKey.Cipher, DateTimeOffset.UtcNow), Is.Zero, "the right key still works");
+    }
+
+    [TestCase(DatabaseCommands.PruneCommand)]
+    [TestCase(DatabaseCommands.DisableInactiveCommand)]
+    [Category("REQ-36")]
+    public async Task The_other_commands_stop_before_writing_anything_with_a_wrong_key(string command)
+    {
+        // A database of its own: the commands act on every account and audit record.
+        var admin = new SqlConnectionStringBuilder(SqlServerFixture.AdminConnectionString) { InitialCatalog = "CaselineCommands" }.ConnectionString;
+        await SetUpAsync(admin);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Admin"] = admin }).Build();
+        await using var db = SqlServerFixture.CreateContext(admin);
+        var records = await db.AuditRecords.CountAsync();
+
+        var ex = Assert.ThrowsAsync<InvalidOperationException>(() => DatabaseCommands.RunAsync(
+            command, configuration, SqlServerFixture.Settings, new FieldCipher(RandomNumberGenerator.GetBytes(32))));
+
+        Assert.That(ex!.Message, Does.Contain("not the key"));
+        Assert.That(await db.AuditRecords.CountAsync(), Is.EqualTo(records));
+        Assert.That(await DatabaseCommands.RunAsync(command, configuration, SqlServerFixture.Settings, TestKey.Cipher), Is.Zero, "the right key works");
     }
 }
