@@ -50,11 +50,9 @@ public static class ExistingData
     public static async Task<int> EncryptAsync(CaselineDbContext db, FieldCipher cipher, DateTimeOffset now)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
-        var marker = await ReadAsync(db,
-            $"SELECT CAST(value AS nvarchar(200)) FROM sys.extended_properties WHERE class = 0 AND name = '{Marker}'");
-        if (marker.Count > 0)
+        if (await ReadMarkerAsync(db) is { } marker)
         {
-            CheckKey((string)marker[0][0], cipher);
+            CheckKey(marker, cipher);
             return 0;
         }
 
@@ -93,8 +91,24 @@ public static class ExistingData
         return total;
     }
 
+    /// <summary>For the other commands: stops unless setup has run and the key is the one it used.</summary>
+    public static async Task CheckKeyAsync(CaselineDbContext db, FieldCipher cipher)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var marker = await ReadMarkerAsync(db)
+            ?? throw new InvalidOperationException($"Run {DatabaseCommands.SetupCommand} first. No data was changed.");
+        CheckKey(marker, cipher);
+    }
+
+    private static async Task<string?> ReadMarkerAsync(CaselineDbContext db)
+    {
+        var rows = await ReadAsync(db,
+            $"SELECT CAST(value AS nvarchar(200)) FROM sys.extended_properties WHERE class = 0 AND name = '{Marker}'");
+        return rows.Count > 0 ? (string)rows[0][0] : null;
+    }
+
     /// <summary>
-    /// Stops setup if the key cannot decrypt the marker. That means the key was
+    /// Stops the command if the key cannot decrypt the marker. That means the key was
     /// changed or lost, and carrying on would store new data under a second key.
     /// </summary>
     private static void CheckKey(string markerValue, FieldCipher cipher)

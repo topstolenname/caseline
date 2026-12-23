@@ -731,7 +731,8 @@ statement says so.
 - **On every later run,** setup checks the key and stops if it is not the one the
   database uses. The marker holds a short encrypted text for this. The first
   version tried the newest encrypted audit record instead; Codex review pointed
-  out that pruning can remove every one of those. The conversion above is raw SQL under the owner's login, and `REVIEW.md` lists
+  out that pruning can remove every one of those. `prune-audit` and
+  `disable-inactive-accounts` make the same check. The conversion above is raw SQL under the owner's login, and `REVIEW.md` lists
   it as an exception.
 - **Existing audit records are not changed,** because audit records never are
   (REQ-17). Older details stay in plain text and are shown as they are.
@@ -756,6 +757,10 @@ whatever was stored, so they now decrypt first and then look.
 - There is one key and no way to rotate it. KITS 5100 asks for a full key life
   cycle. A real deployment would hold the key in a vault and would need
   rotation, backup and recovery. The `v1:` prefix leaves room for a second key.
+- The web app checks that its key is valid, not that it is the database's key.
+  Compose gives setup and the app the same value and runs setup first. If they
+  differed, the app could not read older data and would write new data that
+  only its own key can read.
 - The upgrade cannot be undone. Rolling the migration back is refused, because
   the older version could not read the data; the way back is a backup taken
   before the upgrade. Raised by Codex review.
