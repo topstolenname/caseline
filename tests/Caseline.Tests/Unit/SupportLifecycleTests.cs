@@ -23,14 +23,7 @@ public class SupportLifecycleTests
 
     private static List<Row> Rows()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Caseline.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.That(directory, Is.Not.Null, "repository root (Caseline.slnx) not found");
-        var lines = File.ReadAllLines(Path.Combine(directory!.FullName, "docs", "support-lifecycle.md"));
+        var lines = Repository.Read("docs/support-lifecycle.md").Split('\n');
 
         // The first table: | Component | Version in use | Where | Support ends | Source | Checked |
         var header = Array.FindIndex(lines, l => l.StartsWith("| Component | Version in use |"));

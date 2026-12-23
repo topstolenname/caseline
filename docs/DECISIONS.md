@@ -763,3 +763,25 @@ whatever was stored, so they now decrypt first and then look.
 - Random nonces are safe for about 4 billion values per key, far beyond a demo.
 - Encrypted columns cannot be searched in SQL. No screen needs to: `/Audit`
   searches other columns.
+
+## D-034: Guides and a synthetic-data check that the build enforces
+
+**Date:** 2026-12-23
+**Decision:**
+- Two guides in `docs/`, one for administrators and one for users, following
+  the items of ENT-201 SA-5. The administrator guide lists the known weaknesses
+  in configuration and administration, because item 1.c asks for them.
+- `GuideTests` compares the guides with the code: settings and their shipped
+  values, commands, secrets, roles and labels.
+- `SyntheticDataTests` reads every file git tracks and refuses email addresses,
+  telephone numbers and Social Security numbers that could be real. Images and
+  data files must be on a list, which a person adds to after looking.
+- Both are ordinary NUnit tests, so they are part of the check that `main`
+  already requires.
+
+**Why:** a guide that has fallen behind the code is worse than none, and nobody
+notices until they rely on it.
+**REQ-34 is Partial:** the requirement says "anywhere", and neither a real name
+in a file nor what a visitor types can be ruled out by a test.
+**Not checked:** the two published state documents in `docs/references`, which
+contain public contact details, and npm's lock file.

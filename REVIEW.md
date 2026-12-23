@@ -63,7 +63,10 @@ request.
 - [ ] Forms that change state carry anti-forgery tokens.
 
 ## Honesty and data (REQ-34, ground rules)
-- [ ] Seed data, screenshots and test data are synthetic.
+- [ ] Seed data, screenshots and test data are synthetic. `SyntheticDataTests`
+      cannot recognise a real name: look for one. Look at every new image or
+      data file before adding it to that test's list.
+- [ ] A changed screen, setting or command is also changed in the guides.
 - [ ] Every new or changed matrix row points to a passing test or to exact
       configuration. Nothing is marked "Implemented" without one.
 - [ ] Nothing claims to be "compliant with ENT-201".
