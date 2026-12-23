@@ -35,6 +35,15 @@ LICENCE_FILES = {
     "Microsoft Software License Terms": "Microsoft Software License Terms (proprietary, redistributable)",
 }
 
+# npm packages for the accessibility checks (REQ-27), named in KITS 7025's
+# approved products: "Axe Accessibility Checker Tool" and "Google Lighthouse".
+NPM_LOCKFILE = ROOT / "tests" / "accessibility" / "package-lock.json"
+NPM_KITS = {
+    "axe-core": '7025: "Axe Accessibility Checker Tool"',
+    "@axe-core/playwright": '7025: "Axe Accessibility Checker Tool" (its Playwright adapter)',
+    "lighthouse": '7025: "Google Lighthouse"',
+}
+
 PROJECT_NAMES = {"Caseline.Web": "web project", "Caseline.Tests": "test project", "Caseline.Domain": "domain project"}
 
 
@@ -79,6 +88,21 @@ def licence(folder, package_id, version):
     raise SystemExit(f"{package_id} {version}: no licence in its .nuspec. Check it by hand and add it here.")
 
 
+def npm_rows():
+    """One row per package in the accessibility checks' lockfile, which records each licence."""
+    lock = json.loads(NPM_LOCKFILE.read_text())
+    direct = set(lock["packages"][""].get("devDependencies", {}))
+    rows = []
+    for path, package in sorted(lock["packages"].items()):
+        if not path:
+            continue
+        name = path.split("node_modules/")[-1]
+        rows.append("| {} | {} | {} | {} | {} |".format(
+            name, package["version"], "direct" if name in direct else "transitive",
+            package.get("license") or "NOT RECORDED: check by hand", NPM_KITS.get(name, "Not listed")))
+    return rows
+
+
 def render(found, folder):
     rows = []
     for package_id in sorted(found, key=str.lower):
@@ -111,6 +135,15 @@ def render(found, folder):
         "| Package | Version | Used by | Reference | Licence | KITS |",
         "|---|---|---|---|---|---|",
         *rows,
+        "",
+        "## npm packages: accessibility checks (CI only, never shipped)",
+        "",
+        "From `tests/accessibility/package-lock.json`, which records each package's licence",
+        "and integrity hash. Installed with `npm ci --ignore-scripts`. Node.js is listed in KITS 8200.",
+        "",
+        "| Package | Version | Reference | Licence | KITS |",
+        "|---|---|---|---|---|",
+        *npm_rows(),
         "",
     ])
 

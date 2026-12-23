@@ -123,3 +123,87 @@ only by the test project and are never shipped.
 | System.Security.Cryptography.ProtectedData | 9.0.21 | test project and web project | transitive | MIT | Not listed |
 | Testcontainers | 4.17.0 | test project | transitive | MIT | Not listed |
 | Testcontainers.MsSql | 4.17.0 | test project | direct | MIT | Not listed |
+
+## npm packages: accessibility checks (CI only, never shipped)
+
+From `tests/accessibility/package-lock.json`, which records each package's licence
+and integrity hash. Installed with `npm ci --ignore-scripts`. Node.js is listed in KITS 8200.
+
+| Package | Version | Reference | Licence | KITS |
+|---|---|---|---|---|
+| @axe-core/playwright | 4.14.1 | direct | MPL-2.0 | 7025: "Axe Accessibility Checker Tool" (its Playwright adapter) |
+| @formatjs/fast-memoize | 3.1.8 | transitive | MIT | Not listed |
+| @formatjs/icu-messageformat-parser | 3.5.23 | transitive | MIT | Not listed |
+| @formatjs/icu-skeleton-parser | 2.1.13 | transitive | MIT | Not listed |
+| @paulirish/trace_engine | 0.0.72 | transitive | BSD-3-Clause | Not listed |
+| @puppeteer/browsers | 3.3.3 | transitive | Apache-2.0 | Not listed |
+| @types/node | 26.6.12 | transitive | MIT | Not listed |
+| ansi-colors | 4.1.3 | transitive | MIT | Not listed |
+| ansi-regex | 5.0.1 | transitive | MIT | Not listed |
+| ansi-styles | 6.2.3 | transitive | MIT | Not listed |
+| atomically | 2.1.1 | transitive | MIT | Not listed |
+| axe-core | 4.14.1 | direct | MPL-2.0 | 7025: "Axe Accessibility Checker Tool" |
+| chrome-launcher | 1.2.3 | transitive | Apache-2.0 | Not listed |
+| chromium-bidi | 157.0.8090-0 | transitive | Apache-2.0 | Not listed |
+| cliui | 9.0.1 | transitive | ISC | Not listed |
+| ansi-regex | 6.6.0 | transitive | MIT | Not listed |
+| string-width | 7.2.0 | transitive | MIT | Not listed |
+| strip-ansi | 7.2.0 | transitive | MIT | Not listed |
+| configstore | 8.0.0 | transitive | BSD-2-Clause | Not listed |
+| csp_evaluator | 1.1.8 | transitive | Apache-2.0 | Not listed |
+| debug | 4.4.3 | transitive | MIT | Not listed |
+| devtools-protocol | 0.0.1774225 | transitive | BSD-3-Clause | Not listed |
+| dot-prop | 10.2.0 | transitive | MIT | Not listed |
+| emoji-regex | 10.6.0 | transitive | MIT | Not listed |
+| enquirer | 2.4.1 | transitive | MIT | Not listed |
+| escalade | 3.2.0 | transitive | MIT | Not listed |
+| escape-string-regexp | 4.0.0 | transitive | MIT | Not listed |
+| get-caller-file | 2.0.5 | transitive | ISC | Not listed |
+| get-east-asian-width | 1.7.0 | transitive | MIT | Not listed |
+| graceful-fs | 4.2.12 | transitive | BlueOak-1.0.0 | Not listed |
+| http-link-header | 1.1.4 | transitive | MIT | Not listed |
+| image-ssim | 0.2.0 | transitive | MIT | Not listed |
+| intl-messageformat | 12.2.2 | transitive | BSD-3-Clause | Not listed |
+| is-docker | 2.2.1 | transitive | MIT | Not listed |
+| is-safe-filename | 0.1.1 | transitive | MIT | Not listed |
+| is-wsl | 2.2.0 | transitive | MIT | Not listed |
+| jpeg-js | 0.4.4 | transitive | BSD-3-Clause | Not listed |
+| js-library-detector | 6.7.0 | transitive | MIT | Not listed |
+| lighthouse | 13.9.1 | direct | Apache-2.0 | 7025: "Google Lighthouse" |
+| lighthouse-logger | 2.0.2 | transitive | Apache-2.0 | Not listed |
+| lighthouse-stack-packs | 1.12.3 | transitive | Apache-2.0 | Not listed |
+| marky | 1.3.0 | transitive | Apache-2.0 | Not listed |
+| mitt | 3.0.1 | transitive | MIT | Not listed |
+| modern-tar | 0.8.7 | transitive | MIT | Not listed |
+| ms | 2.1.3 | transitive | MIT | Not listed |
+| playwright | 1.66.1 | direct | Apache-2.0 | Not listed |
+| playwright-core | 1.66.1 | transitive | Apache-2.0 | Not listed |
+| puppeteer-core | 26.3.0 | transitive | Apache-2.0 | Not listed |
+| devtools-protocol | 0.0.1756183 | transitive | BSD-3-Clause | Not listed |
+| robots-parser | 3.0.1 | transitive | MIT | Not listed |
+| speedline-core | 1.5.0 | transitive | MIT | Not listed |
+| string-width | 8.3.0 | transitive | MIT | Not listed |
+| ansi-regex | 6.6.0 | transitive | MIT | Not listed |
+| strip-ansi | 7.2.0 | transitive | MIT | Not listed |
+| strip-ansi | 6.0.1 | transitive | MIT | Not listed |
+| stubborn-fs | 2.0.0 | transitive | MIT | Not listed |
+| stubborn-utils | 1.0.2 | transitive | MIT | Not listed |
+| tagged-tag | 1.0.0 | transitive | MIT | Not listed |
+| third-party-web | 0.30.0 | transitive | MIT | Not listed |
+| tldts-core | 7.6.10 | transitive | MIT | Not listed |
+| tldts-icann | 7.6.10 | transitive | MIT | Not listed |
+| type-fest | 5.10.0 | transitive | (MIT OR CC0-1.0) | Not listed |
+| typed-query-selector | 2.12.4 | transitive | MIT | Not listed |
+| undici-types | 8.9.0 | transitive | MIT | Not listed |
+| webdriver-bidi-protocol | 1.0.2 | transitive | Apache-2.0 | Not listed |
+| when-exit | 2.1.5 | transitive | MIT | Not listed |
+| wrap-ansi | 9.0.2 | transitive | MIT | Not listed |
+| ansi-regex | 6.6.0 | transitive | MIT | Not listed |
+| string-width | 7.2.0 | transitive | MIT | Not listed |
+| strip-ansi | 7.2.0 | transitive | MIT | Not listed |
+| ws | 8.23.4 | transitive | MIT | Not listed |
+| xdg-basedir | 5.1.0 | transitive | MIT | Not listed |
+| y18n | 5.0.8 | transitive | ISC | Not listed |
+| yargs | 18.2.1 | transitive | MIT | Not listed |
+| yargs-parser | 22.0.0 | transitive | ISC | Not listed |
+| zod | 4.6.7 | transitive | MIT | Not listed |

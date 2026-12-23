@@ -1,0 +1,19 @@
+{
+  "name": "caseline-accessibility-checks",
+  "private": true,
+  "description": "REQ-27: axe and Lighthouse accessibility checks of every Caseline page. CI only; not part of the app.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "axe-core": "4.14.1",
+    "lighthouse": "13.9.1",
+    "playwright": "1.66.1"
+  }
+}

@@ -656,3 +656,50 @@ re-enable the others. Recovery then needs the database owner. A real
 deployment would keep a monitored break-glass account.
 **Not done:** the command is not scheduled here. Compose has no scheduler, and
 a real deployment would use its own (cron, Task Scheduler, a Kubernetes CronJob).
+
+## D-032: Accessibility checks: axe and Lighthouse through a real browser
+
+**Date:** 2026-12-20
+**Decision:**
+- `tests/accessibility/check.mjs` runs axe and Lighthouse, both KITS 7025
+  approved products, on every page of the running app. It runs against the
+  compose stack, so the pages are checked as deployed (Production, TLS).
+- Playwright drives one Chromium. It signs in as the public and as all five
+  demo roles, computing MFA codes from the key on the enrolment page. It
+  checks 31 page states, including forms showing their errors, the case page
+  as intake, supervisor and an assigned investigator (before and during
+  review; Codex review pointed out the investigator was missing at first),
+  and refusal and error pages. Lighthouse loads each page in a
+  new tab of the same browser, so it is signed in too. States only reachable
+  by a form post are checked by axe alone, because Lighthouse reloads the URL.
+- **What fails:** any axe or Lighthouse finding of serious or critical impact
+  (the requirement's "zero serious issues"). Every finding at every impact is
+  in the saved reports.
+- **Guards against checking the wrong page:** the run fails if a page lands on
+  the sign-in page; if the browser's page load answered 400 or above; if a
+  page shows the error page's heading; if Lighthouse ends anywhere but the
+  requested URL; or if Lighthouse's `http-status-code` audit fails. Without
+  them, the generic error page (shown at the same URL when a page throws) or
+  the sign-in page would pass in place of the real page. The first version did
+  exactly that for the new accessibility statement, which wrongly needed a
+  sign-in. Codex review pointed out the error-page case. Checked: with the
+  Privacy page made to throw, the run failed on the status (500), and a copy
+  with only the Lighthouse guard failed on that too.
+- **Proof the gate fails:** with the sign-in page's user-name label removed,
+  axe and Lighthouse both reported it critical and the run failed.
+- An accessibility statement at `/Accessibility`, linked from every page's
+  footer: KITS 7025 asks that every page link to the accessibility policy. It
+  says what is checked and that no manual audit has been done.
+- Runs as a second job in `ci.yml`. Packages are pinned in
+  `package-lock.json` with integrity hashes and installed with
+  `npm ci --ignore-scripts`.
+
+**Why:** KITS 7025 incorporates Section 508 and WCAG at level AA, and lists axe
+and Lighthouse as approved tools. Checking signed-out pages only would miss
+the tables and forms where problems usually hide.
+**Rejected:** the .NET axe packages, which would still need Lighthouse from
+Node; one Node script runs both through the same browser. Playwright is not in
+KITS, but no listed tool can sign in through MFA.
+**Limitation:** automated checks find a minority of real accessibility
+problems. No manual audit or screen reader testing has been done, and the
+statement says so.
