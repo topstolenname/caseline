@@ -750,7 +750,9 @@ documentation says it is not primarily intended for keeping confidential data
 indefinitely.
 **Effect on tests:** some tests searched these columns in SQL to prove that a
 password or a narrative was not there. With encryption they would have passed
-whatever was stored, so they now decrypt first and then look.
+whatever was stored, so they now decrypt first and then look. Two were missed
+at first, and Codex review found them. `EncryptedQueryGuard` now fails any test
+query that compares an encrypted column.
 **Limitations:**
 - SC-28(1) covers internal and confidential information. Only Confidential
   fields are encrypted here, and not the audit columns used for searching.
