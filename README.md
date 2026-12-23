@@ -106,6 +106,10 @@ It signs in as the demo accounts, so use a fresh database
 real authenticator app cannot be signed in by the script. Reports are written
 to `tests/accessibility/reports/`.
 
+**A guided tour with Postman.** The collection in
+[`tests/postman`](tests/postman/README.md) follows a complaint through the app
+and shows the server refusing what each role may not do.
+
 ## What it is
 
 - Case management as KITS 2970 defines it: "creating, routing, tracing,

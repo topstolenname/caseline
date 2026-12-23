@@ -110,6 +110,9 @@ included, is in [`package-inventory.md`](package-inventory.md), generated from
 | Playwright | 1.66.1 | Apache-2.0 | Not listed | Drives the browser and signs in, so axe and Lighthouse reach the staff pages. No listed tool does this. D-032 |
 | Chromium (headless shell, from Playwright) | the build Playwright 1.66.1 pins | BSD-3-Clause | Not listed | Downloaded by `npx playwright install` |
 
+**Postman** (8300 lists "Postman") opens the collection in `tests/postman`. It is
+optional, nothing in the build uses it, and it is not installed by this project.
+
 ## Front-end
 
 None. The template's Bootstrap, jQuery and jQuery Validation files were
