@@ -16,9 +16,8 @@ standard it addresses and the test that proves it.
 **Phase 1 is complete:** the public complaint form, staff sign-in with
 multi-factor authentication, the full case workflow, the audit trail and the
 auditor's screen. Of the 38 requirements in the
-[matrix](docs/traceability.md), 33 are implemented with passing tests, 3 are
-partial (each note says exactly what is missing), and 2 are planned for
-Phase 2 (guides and a data check). Nothing is marked as implemented
+[matrix](docs/traceability.md), 34 are implemented with passing tests and 4 are
+partial (each note says exactly what is missing). Nothing is marked as implemented
 before its test passes. Every pull request runs the full test suite in CI.
 
 | Area | Requirements | Where to look |
@@ -26,6 +25,7 @@ before its test passes. Every pull request runs the full test suite in CI.
 | Sign-in, MFA, lockout, sessions | REQ-01 to REQ-08 | `Pages/Account`, `Accounts/`, `SignInTests`, `LockoutTests` |
 | Roles and separation of duties | REQ-09 to REQ-11 | `Domain/Cases/CaseAccess.cs`, `Case.ApproveClosure`, `CaseWorkflowTests` |
 | Audit trail | REQ-15 to REQ-19, REQ-35 to REQ-38 | `Data/CaselineDbContext.cs`, `Data/DatabaseCommands.cs`, `AuditLogTests` |
+| Guides | REQ-32 | [Administrator guide](docs/admin-guide.md), [user guide](docs/user-guide.md), `GuideTests` |
 | Encryption at rest | REQ-24 | `Encryption/`, `EncryptionAtRestTests`, `EncryptionTests` |
 | Case workflow and data labels | REQ-05, REQ-20, REQ-21, REQ-25, REQ-26 | `Cases/CaseWorkflow.cs`, `Pages/Cases`, `Pages/Complaints` |
 
