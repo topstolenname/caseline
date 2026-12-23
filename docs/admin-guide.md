@@ -119,6 +119,9 @@ them use the database owner's login, and all of them write to the audit log.
 Back up the database with SQL Server's own tools, and the encryption key
 separately. Caseline has no backup function, and restoring has not been tested.
 
+**Before the upgrade that adds encryption, take a backup.** That upgrade cannot
+be undone: the older version cannot read encrypted data.
+
 ## 3. Known weaknesses in configuration and administration
 
 SA-5 item 1.c asks for these. Each one is a real limit of this version.
