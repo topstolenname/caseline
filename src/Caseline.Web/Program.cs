@@ -5,6 +5,7 @@ using Caseline.Web.Auditing;
 using Caseline.Web.Cases;
 using Caseline.Web.Configuration;
 using Caseline.Web.Data;
+using Caseline.Web.Encryption;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -16,11 +17,14 @@ var builder = WebApplication.CreateBuilder(args);
 // missing or invalid, this throws and the app does not start.
 var security = SecuritySettings.Load(builder.Configuration);
 
+// REQ-24: the key for Confidential columns. Without a valid one, this throws too.
+var cipher = FieldCipher.Load(builder.Configuration);
+
 // Administrative commands (setup-database, prune-audit) run and exit here,
 // without starting the web server.
 if (args.Length > 0 && DatabaseCommands.IsCommand(args[0]))
 {
-    return await DatabaseCommands.RunAsync(args[0], builder.Configuration, security);
+    return await DatabaseCommands.RunAsync(args[0], builder.Configuration, security, cipher);
 }
 
 var appConnectionString = builder.Configuration.GetConnectionString("App");
@@ -34,6 +38,7 @@ builder.WebHost.ConfigureKestrel(kestrel =>
     kestrel.ConfigureHttpsDefaults(https => https.SslProtocols = TlsPolicy.AllowedProtocols));
 
 builder.Services.AddSingleton(security);
+builder.Services.AddSingleton(cipher);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditContextProvider, HttpAuditContextProvider>();

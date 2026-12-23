@@ -1,5 +1,6 @@
 using Caseline.Domain.Auditing;
 using Caseline.Web.Auditing;
+using Caseline.Web.Encryption;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -19,6 +20,7 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Cas
             .Options;
         return new CaselineDbContext(options, NullLogger<CaselineDbContext>.Instance,
             new FixedAuditContextProvider(new AuditContext(AuditContext.SystemActor, "design-time", "local")),
-            TimeProvider.System);
+            TimeProvider.System,
+            new FieldCipher(new byte[32])); // never encrypts anything: no database is used here
     }
 }

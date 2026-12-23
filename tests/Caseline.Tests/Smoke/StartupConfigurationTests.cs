@@ -1,4 +1,5 @@
 using Caseline.Web.Data;
+using Caseline.Web.Encryption;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Caseline.Tests.Smoke;
@@ -23,6 +24,17 @@ public class StartupConfigurationTests
 
         var ex = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
         Assert.That(ex!.Message, Does.Contain("Security:LockoutMinutes"));
+    }
+
+    [TestCase(null)]
+    [TestCase("too-short")]
+    [Category("REQ-24")]
+    public void The_app_refuses_to_start_without_a_valid_encryption_key(string? value)
+    {
+        using var factory = new TestAppFactory().With(FieldCipher.KeySetting, value);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+        Assert.That(ex!.Message, Does.Contain("Encryption:FieldKey"));
     }
 
     [TestCase("0")]

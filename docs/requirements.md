@@ -78,6 +78,8 @@ Awaiting Response, Pending Closure, Closed.
   demonstration. The matrix records this adaptation.
 - **REQ-24:** this project does not claim FIPS 140-2 validation. The matrix states
   the encryption mechanism used and marks the FIPS aspect "Not applicable in a demo".
+  SC-28(1) covers internal and confidential information. This requirement covers
+  Confidential fields only, and the matrix note says so.
 - **REQ-31:** the project has one human developer. Code is written by an AI coding
   agent, and the developer reviews each pull request before merging it. The
   review is recorded as a pull request review comment, because GitHub does not

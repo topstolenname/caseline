@@ -3,6 +3,7 @@ using Caseline.Domain.Cases;
 using Caseline.Domain.Complaints;
 using Caseline.Web.Accounts;
 using Caseline.Web.Auditing;
+using Caseline.Web.Encryption;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -26,12 +27,18 @@ namespace Caseline.Web.Data;
 /// cannot be written, the change is rolled back too (REQ-35). A conflict with
 /// someone else's change (<see cref="SaveConflicts"/>) also rolls both back, but
 /// is the caller's to report, so it is not logged as an audit failure.
+/// <para>
+/// Confidential columns are encrypted (REQ-24). Entity Framework builds the model
+/// once per process and keeps the cipher it was built with, so one process can
+/// only use one key.
+/// </para>
 /// </summary>
 public class CaselineDbContext(
     DbContextOptions<CaselineDbContext> options,
     ILogger<CaselineDbContext> logger,
     IAuditContextProvider auditContext,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    FieldCipher cipher)
     : IdentityDbContext<ApplicationUser>(options)
 {
     public const string AuditSchema = "audit";
@@ -61,6 +68,9 @@ public class CaselineDbContext(
             user.Property(u => u.CreatedAtUtc).HasDefaultValueSql("SYSDATETIMEOFFSET()");
         });
 
+        // Identity keeps each user's MFA key here, and would store it as plain text (REQ-24).
+        modelBuilder.Entity<IdentityUserToken<string>>().Property(t => t.Value).IsEncrypted(cipher, "AspNetUserTokens.Value");
+
         modelBuilder.Entity<AuditRecord>(audit =>
         {
             // A separate schema lets the database grant the app INSERT and SELECT
@@ -74,7 +84,7 @@ public class CaselineDbContext(
             audit.Property(a => a.ActorId).HasMaxLength(AuditRecord.ActorIdMaxLength);
             audit.Property(a => a.SubjectType).HasMaxLength(AuditRecord.SubjectTypeMaxLength);
             audit.Property(a => a.SubjectId).HasMaxLength(AuditRecord.SubjectIdMaxLength);
-            audit.Property(a => a.Details).HasMaxLength(AuditRecord.DetailsMaxLength);
+            audit.Property(a => a.Details).HasMaxLength(FieldCipher.StoredLength(AuditRecord.DetailsMaxLength)).IsEncryptedAuditText(cipher, "AuditRecords.Details");
             audit.Property(a => a.Outcome).HasConversion<string>().HasMaxLength(20);
             audit.HasIndex(a => a.OccurredAtUtc);
         });
@@ -84,12 +94,12 @@ public class CaselineDbContext(
             c.HasKey(x => x.Id);
             c.Property(x => x.ReferenceNumber).HasMaxLength(Complaint.ReferenceNumberLength).IsUnicode(false);
             c.HasIndex(x => x.ReferenceNumber).IsUnique();
-            c.Property(x => x.ComplainantName).HasMaxLength(Complaint.NameMaxLength);
-            c.Property(x => x.ContactEmail).HasMaxLength(Complaint.EmailMaxLength);
-            c.Property(x => x.ContactPhone).HasMaxLength(Complaint.PhoneMaxLength);
+            c.Property(x => x.ComplainantName).HasMaxLength(FieldCipher.StoredLength(Complaint.NameMaxLength)).IsEncrypted(cipher, "Complaints.ComplainantName");
+            c.Property(x => x.ContactEmail).HasMaxLength(FieldCipher.StoredLength(Complaint.EmailMaxLength)).IsEncrypted(cipher, "Complaints.ContactEmail");
+            c.Property(x => x.ContactPhone).HasMaxLength(FieldCipher.StoredLength(Complaint.PhoneMaxLength)).IsEncrypted(cipher, "Complaints.ContactPhone");
             c.Property(x => x.SubjectType).HasConversion<string>().HasMaxLength(30);
             c.Property(x => x.SubjectName).HasMaxLength(Complaint.SubjectNameMaxLength);
-            c.Property(x => x.Narrative).HasMaxLength(Complaint.NarrativeMaxLength);
+            c.Property(x => x.Narrative).HasMaxLength(FieldCipher.StoredLength(Complaint.NarrativeMaxLength)).IsEncrypted(cipher, "Complaints.Narrative");
             c.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
             c.HasIndex(x => x.Status);
         });
@@ -133,7 +143,7 @@ public class CaselineDbContext(
         {
             n.HasKey(x => x.Id);
             n.Property(x => x.AuthorId).HasMaxLength(UserIdMaxLength);
-            n.Property(x => x.Text).HasMaxLength(CaseNote.TextMaxLength);
+            n.Property(x => x.Text).HasMaxLength(FieldCipher.StoredLength(CaseNote.TextMaxLength)).IsEncrypted(cipher, "CaseNotes.Text");
         });
     }
 

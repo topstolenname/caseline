@@ -46,16 +46,17 @@ public class ComplaintFormTests
     public async Task Invalid_input_is_refused_with_a_message_that_says_how_to_fix_it(string field, string value, string message)
     {
         using var browser = _app.NewBrowser();
-        var name = $"Validation Person {Guid.NewGuid().ToString("N")[..6]}";
-        var fields = ValidComplaint("A synthetic complaint narrative for validation.", name);
+        var fields = ValidComplaint("A synthetic complaint narrative for validation.");
         fields[field] = value;
+
+        await using var db = SqlServerFixture.CreateAdminContext();
+        var before = await db.Complaints.CountAsync();
 
         var (response, html) = await browser.PostFormAsync("/Complaints/File", fields);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), "the form is shown again");
         Assert.That(html, Does.Contain(message));
-        await using var db = SqlServerFixture.CreateAdminContext();
-        Assert.That(await db.Complaints.AnyAsync(c => c.ComplainantName == name), Is.False, "nothing was saved");
+        Assert.That(await db.Complaints.CountAsync(), Is.EqualTo(before), "nothing was saved");
     }
 
     [Test]
@@ -64,15 +65,16 @@ public class ComplaintFormTests
     {
         // ASP.NET Core answers 400 with no body before the page's own validation runs (D-025).
         using var browser = _app.NewBrowser();
-        var name = $"Nul Person {Guid.NewGuid().ToString("N")[..6]}";
-        var fields = ValidComplaint("A synthetic complaint narrative for validation.", name);
+        var fields = ValidComplaint("A synthetic complaint narrative for validation.");
         fields["Input.SubjectName"] = "Example\u0000Mutual";
+
+        await using var db = SqlServerFixture.CreateAdminContext();
+        var before = await db.Complaints.CountAsync();
 
         var (response, _) = await browser.PostFormAsync("/Complaints/File", fields);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        await using var db = SqlServerFixture.CreateAdminContext();
-        Assert.That(await db.Complaints.AnyAsync(c => c.ComplainantName == name), Is.False);
+        Assert.That(await db.Complaints.CountAsync(), Is.EqualTo(before), "nothing was saved");
     }
 
     [Test]
@@ -116,6 +118,8 @@ public class ComplaintFormTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         await using var db = SqlServerFixture.CreateAdminContext();
-        Assert.That(await db.Complaints.AnyAsync(c => c.Narrative == narrative), Is.False);
+        // Narratives are encrypted (REQ-24), so they are compared here, after decryption, not in SQL.
+        var narratives = await db.Complaints.Select(c => c.Narrative).ToListAsync();
+        Assert.That(narratives, Has.None.EqualTo(narrative));
     }
 }

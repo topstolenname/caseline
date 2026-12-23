@@ -3,6 +3,7 @@ using Caseline.Domain.Auditing;
 using Caseline.Web.Accounts;
 using Caseline.Web.Auditing;
 using Caseline.Web.Configuration;
+using Caseline.Web.Encryption;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +33,7 @@ public static class DatabaseCommands
 
     public static bool IsCommand(string arg) => arg is SetupCommand or PruneCommand or DisableInactiveCommand;
 
-    public static async Task<int> RunAsync(string command, IConfiguration configuration, SecuritySettings security)
+    public static async Task<int> RunAsync(string command, IConfiguration configuration, SecuritySettings security, FieldCipher cipher)
     {
         using var loggerFactory = LoggerFactory.Create(b => b
             .AddConsole()
@@ -55,7 +56,7 @@ public static class DatabaseCommands
                 return 1;
             }
 
-            await SetupAsync(adminConnection, appPassword, loggerFactory, security);
+            await SetupAsync(adminConnection, appPassword, loggerFactory, security, cipher);
             logger.LogInformation("Database is up to date and the app login has its permissions.");
 
             if (string.Equals(configuration["Demo:SeedAccounts"], "true", StringComparison.OrdinalIgnoreCase))
@@ -67,21 +68,27 @@ public static class DatabaseCommands
                     return 1;
                 }
 
-                var created = await SeedDemoAccountsAsync(adminConnection, security, demoPassword, loggerFactory);
+                var created = await SeedDemoAccountsAsync(adminConnection, security, demoPassword, loggerFactory, cipher);
                 logger.LogInformation("Created {Count} demo accounts.", created);
             }
 
             return 0;
         }
 
+        // Both commands below write audit records, which must not be encrypted with a wrong key.
+        await using (var db = CreateContext(adminConnection, loggerFactory, cipher))
+        {
+            await ExistingData.CheckKeyAsync(db, cipher);
+        }
+
         if (command == DisableInactiveCommand)
         {
-            var disabled = await DisableInactiveAccountsAsync(adminConnection, security, TimeProvider.System.GetUtcNow(), loggerFactory);
+            var disabled = await DisableInactiveAccountsAsync(adminConnection, security, TimeProvider.System.GetUtcNow(), loggerFactory, cipher);
             logger.LogInformation("Disabled {Count} accounts unused for {Days} days.", disabled, security.InactiveAccountDays);
             return 0;
         }
 
-        var deleted = await PruneAuditAsync(adminConnection, security, TimeProvider.System.GetUtcNow(), loggerFactory);
+        var deleted = await PruneAuditAsync(adminConnection, security, TimeProvider.System.GetUtcNow(), loggerFactory, cipher);
         logger.LogInformation("Pruned {Count} audit records older than {Days} days.", deleted, security.AuditRetentionDays);
         return 0;
     }
@@ -93,10 +100,11 @@ public static class DatabaseCommands
     /// ALTER (REQ-17). Safe to run repeatedly.
     /// </summary>
     public static async Task SetupAsync(
-        string adminConnectionString, string appLoginPassword, ILoggerFactory loggerFactory, SecuritySettings security)
+        string adminConnectionString, string appLoginPassword, ILoggerFactory loggerFactory, SecuritySettings security, FieldCipher cipher)
     {
-        await using var db = CreateContext(adminConnectionString, loggerFactory);
+        await using var db = CreateContext(adminConnectionString, loggerFactory, cipher);
         await db.Database.MigrateAsync();
+        await ExistingData.EncryptAsync(db, cipher, TimeProvider.System.GetUtcNow());
 
         // CREATE LOGIN cannot take parameters, so the name and password are
         // passed as parameters and quoted safely with QUOTENAME inside SQL.
@@ -115,7 +123,7 @@ public static class DatabaseCommands
         await db.Database.ExecuteSqlRawAsync(AppUserPermissionsSql(AppLoginName));
 
         // The five staff roles. Creating them is audited automatically.
-        await using var services = BuildAccountServices(adminConnectionString, loggerFactory, security);
+        await using var services = BuildAccountServices(adminConnectionString, loggerFactory, security, cipher);
         using var scope = services.CreateScope();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         foreach (var role in Roles.All)
@@ -157,9 +165,9 @@ public static class DatabaseCommands
 
     /// <summary>Creates the synthetic demo accounts if no accounts exist yet.</summary>
     public static async Task<int> SeedDemoAccountsAsync(
-        string adminConnectionString, SecuritySettings security, string password, ILoggerFactory loggerFactory)
+        string adminConnectionString, SecuritySettings security, string password, ILoggerFactory loggerFactory, FieldCipher cipher)
     {
-        await using var services = BuildAccountServices(adminConnectionString, loggerFactory, security);
+        await using var services = BuildAccountServices(adminConnectionString, loggerFactory, security, cipher);
         using var scope = services.CreateScope();
         return await DemoAccounts.SeedAsync(
             scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
@@ -173,12 +181,13 @@ public static class DatabaseCommands
     /// with the same rules and the same automatic auditing as the web app.
     /// </summary>
     private static ServiceProvider BuildAccountServices(
-        string connectionString, ILoggerFactory loggerFactory, SecuritySettings security)
+        string connectionString, ILoggerFactory loggerFactory, SecuritySettings security, FieldCipher cipher)
     {
         var services = new ServiceCollection();
         services.AddSingleton(loggerFactory);
         services.AddLogging();
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(cipher);
         services.AddSingleton<IAuditContextProvider>(new FixedAuditContextProvider(
             new AuditContext(AuditContext.SystemActor, SetupCommand, Environment.MachineName)));
         services.AddDbContext<CaselineDbContext>(o => o.UseSqlServer(connectionString));
@@ -197,7 +206,7 @@ public static class DatabaseCommands
     /// itself audited, in the same transaction as the delete.
     /// </summary>
     public static async Task<int> PruneAuditAsync(
-        string adminConnectionString, SecuritySettings security, DateTimeOffset now, ILoggerFactory loggerFactory)
+        string adminConnectionString, SecuritySettings security, DateTimeOffset now, ILoggerFactory loggerFactory, FieldCipher cipher)
     {
         // Fail closed even if called with settings that did not come from SecuritySettings.Load.
         if (security.AuditRetentionDays < SecuritySettings.MinimumAuditRetentionDays)
@@ -208,7 +217,7 @@ public static class DatabaseCommands
 
         var cutoff = now.ToUniversalTime().AddDays(-security.AuditRetentionDays);
 
-        await using var db = CreateContext(adminConnectionString, loggerFactory);
+        await using var db = CreateContext(adminConnectionString, loggerFactory, cipher);
         await using var transaction = await db.Database.BeginTransactionAsync();
 
         var deleted = await db.Database.ExecuteSqlInterpolatedAsync(
@@ -235,10 +244,10 @@ public static class DatabaseCommands
     /// so an account past the limit can never sign in, even if this has not run.
     /// </summary>
     public static async Task<int> DisableInactiveAccountsAsync(
-        string adminConnectionString, SecuritySettings security, DateTimeOffset now, ILoggerFactory loggerFactory)
+        string adminConnectionString, SecuritySettings security, DateTimeOffset now, ILoggerFactory loggerFactory, FieldCipher cipher)
     {
         var context = new AuditContext(AuditContext.SystemActor, DisableInactiveCommand, Environment.MachineName);
-        await using var db = CreateContext(adminConnectionString, loggerFactory, context);
+        await using var db = CreateContext(adminConnectionString, loggerFactory, cipher, context);
 
         var enabled = await db.Users.Where(u => !u.IsDisabled).ToListAsync();
         var inactive = enabled.Where(u => u.IsInactive(now, security.InactiveAccountDays)).ToList();
@@ -255,11 +264,11 @@ public static class DatabaseCommands
     }
 
     private static CaselineDbContext CreateContext(
-        string connectionString, ILoggerFactory loggerFactory, AuditContext? context = null)
+        string connectionString, ILoggerFactory loggerFactory, FieldCipher cipher, AuditContext? context = null)
     {
         var options = new DbContextOptionsBuilder<CaselineDbContext>().UseSqlServer(connectionString).Options;
         return new CaselineDbContext(options, loggerFactory.CreateLogger<CaselineDbContext>(),
             new FixedAuditContextProvider(context ?? new AuditContext(AuditContext.SystemActor, "database-command", Environment.MachineName)),
-            TimeProvider.System);
+            TimeProvider.System, cipher);
     }
 }

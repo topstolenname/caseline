@@ -120,8 +120,9 @@ public class AuditLogTests
         var now = await after.AuditRecords.Where(a => a.SubjectId == _subject)
             .OrderBy(a => a.Id).Select(a => new { a.Id, a.EventType, a.OccurredAtUtc, a.Details }).ToListAsync();
         Assert.That(now, Is.EqualTo(snapshot));
-        Assert.That(await after.AuditRecords.AnyAsync(a =>
-            a.EventType == "Audit.Searched" && a.ActorId == _auditorAccount.Id && a.Details!.Contains(_subject)), Is.True);
+        var searches = await after.AuditRecords
+            .Where(a => a.EventType == "Audit.Searched" && a.ActorId == _auditorAccount.Id).Select(a => a.Details).ToListAsync();
+        Assert.That(searches, Has.Some.Contains(_subject));
     }
 
     [Test]

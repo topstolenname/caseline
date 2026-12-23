@@ -3,6 +3,7 @@ using Caseline.Domain.Accounts;
 using Caseline.Domain.Auditing;
 using Caseline.Domain.Cases;
 using Caseline.Web.Accounts;
+using Caseline.Web.Encryption;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -290,10 +291,11 @@ public class CaseWorkflowTests
         await ActAndReadAsync(_investigator, caseId, "AddNote", new() { ["NoteText"] = noteMarker });
 
         await using var db = SqlServerFixture.CreateAdminContext();
-        Assert.That(await db.AuditRecords.AnyAsync(a =>
-            a.Details!.Contains("NARRATIVE-MARKER") || a.Details!.Contains("NOTE-MARKER")
-            || a.SubjectId!.Contains("MARKER") || a.Location.Contains("MARKER")), Is.False);
-        Assert.That(await db.AuditRecords.AnyAsync(a => a.EventType == "Complaint.Submitted"), Is.True);
+        // Details are encrypted (REQ-24), so they are checked here, after decryption, not in SQL.
+        var records = await db.AuditRecords.ToListAsync();
+        Assert.That(records.Any(a => $"{a.Details}|{a.SubjectId}|{a.Location}".Contains("MARKER", StringComparison.OrdinalIgnoreCase)), Is.False);
+        Assert.That(records.Any(a => a.EventType == "Complaint.Submitted"), Is.True);
+        Assert.That(records.Any(a => a.Details is not null and not EncryptedColumns.UnreadableDetails), Is.True, "details were decrypted");
     }
 
     [Test]
